@@ -15,6 +15,7 @@ mod antigravity_cli;
 mod approvals;
 mod approvals_service;
 mod audit;
+mod bench_calls;
 #[cfg(unix)]
 mod binary_path;
 mod blocks;
