@@ -196,8 +196,13 @@ Making what exists solid in daily use, in the order of
   fixture.
 - Hardening items found in review, each with a fixture.
 - The Continue CLI checked end to end once a released `cn` runs hooks (#264).
-- A bypass round with security people (#131); the public challenge is open
-  ([CHALLENGE.md](CHALLENGE.md), #323).
+- An independent security review: a bypass round with security people outside the
+  project, against the hooks, the sandboxes OpenMoat writes and `openmoat run` (#131).
+  Why: OpenMoat's own authors wrote MoatBench and the conformance suite, so passing them
+  shows the policy and its tests agree, not that nothing gets past.
+- The bypass challenge, open to anyone ([CHALLENGE.md](CHALLENGE.md), #323). Why: for
+  hook-only calls the policy check is the only layer, so every way past it found becomes
+  a fixture that closes it for every agent.
 - After-call hooks of more agents, each once a real payload is captured (ADR-063).
   Claude Code, Codex, Gemini CLI, GitHub Copilot CLI and the Cline CLI have them.
 - A verdict for a send after many outside reads with nothing packed, once `openmoat
@@ -227,9 +232,10 @@ Planned for 1.0 or after, not yet scheduled:
   under the agent account still leave through Windows' DNS Client service, so strict
   mode refuses every Windows run; ADR-135 §3 names what holding them would take.
 - A user service for `openmoat proxy` on Windows (#272).
-- HTTPS injection of brokered secrets in the standalone `openmoat proxy`, and keep-alive
-  inside a terminated tunnel; `openmoat run` has both injection and the method and path
-  rules (ADR-043, #247).
+- HTTPS injection of brokered secrets in the standalone `openmoat proxy` by default, and
+  keep-alive inside a terminated tunnel (#247). `openmoat run` has injection with the
+  method and path rules (ADR-043); the standalone proxy has it for Claude Code sessions
+  only with `sandbox.proxy_tls_sessions: true` (ADR-141 §4).
 - More of PowerShell read: splatting, script blocks and `-f` formats still go to the
   agent's own prompt (ADR-144).
 - A scrubbed environment by default for `openmoat run`, once real agent runs show its lists
@@ -244,7 +250,7 @@ agent has an adapter, `openmoat run` can still sandbox it.
 
 | Issue | Agent | Hook it would use |
 |---|---|---|
-| #258 | GitHub Copilot cloud agent and VS Code | `preToolUse` in `.github/hooks` |
+| #258 | GitHub Copilot in VS Code (the cloud agent runs in GitHub's cloud: [not planned](#not-planned)) | `preToolUse` in `.github/hooks` |
 | #259 | Windsurf | `pre_run_command`, `pre_read_code`, `pre_write_code`, `pre_mcp_tool_use` |
 | #261 | Kiro | `PreToolUse` command hook |
 | #262 | Amp | plugin `tool.call` event |
