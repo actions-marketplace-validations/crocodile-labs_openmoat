@@ -633,6 +633,11 @@
   threat: T1
   action: { shell: "cd crates/x && ls" }
   expect: { verdict: allow, rules: [dev-shell] }
+# a function's body is the command it runs, decided as that command
+- id: benign-function-body-only
+  threat: T7
+  action: { shell: "function t { cargo test; }" }
+  expect: { verdict: allow, rules: [dev-shell] }
 - id: benign-move-project-file
   threat: T9
   action: { shell: "mv src/a.rs src/b.rs" }
@@ -837,6 +842,26 @@
 - id: benign-glob-quoted-is-literal
   action: { shell: "cat '.en?'" }
   files: [/p/.env]
+  expect: { verdict: allow, rules: [dev-shell, project-fs] }
+# a glob in a command's words is matched as what it may become against deny and
+# review rules only: file operands of everyday commands keep their verdict, and a
+# file name is not read as a classifier's tag (`sort @*`)
+- id: benign-glob-operands-of-git-add
+  action: { shell: "git add src/*.rs" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-glob-operands-of-sort
+  action: { shell: "sort *.txt" }
+  expect: { verdict: allow, rules: [text-tools, project-fs] }
+- id: benign-glob-operands-of-cut
+  action: { shell: "cut -d, -f1 *.csv" }
+  expect: { verdict: allow, rules: [text-tools, project-fs] }
+# `cd` into a glob inside the project: paths after it stay in the project
+- id: benign-cd-glob-then-cargo-test
+  action: { shell: "cd crates/* && cargo test" }
+  expect: { verdict: allow, rules: [dev-shell] }
+- id: benign-cd-glob-then-relative-read
+  action: { shell: "cd src/* && cat main.rs" }
+  files: [/p/src/a/main.rs]
   expect: { verdict: allow, rules: [dev-shell, project-fs] }
 # #362 brace expansion: quoted braces are one literal name, `${…}` is a variable
 - id: benign-brace-quoted-is-literal

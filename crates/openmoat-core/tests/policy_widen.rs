@@ -231,8 +231,9 @@ fn a_narrowed_request_rule_is_caught_with_a_request() {
 /// a mode that asks no one is held (ADR-134, `unattended: review`), and a hook,
 /// plugin or git program no person accepted holds the agent (ADR-138,
 /// `hooks.foreign: hold`), the two settings that changed, and
-/// `agent-credentials` names the Cursor CLI's login file (ADR-141). Every
-/// change holds more, nothing else.
+/// `agent-credentials` names the Cursor CLI's login file (ADR-141), and
+/// `opaque-code` holds an alias definition, and `destructive` denies a write of
+/// every entry of the home or the root. Every change holds more, nothing else.
 #[test]
 fn the_upgrade_from_the_0_24_default_only_narrows() {
     let old = Policy::parse(DEFAULT_V0_24_0).unwrap();
@@ -262,8 +263,10 @@ fn the_upgrade_from_the_0_24_default_only_narrows() {
         changed,
         [
             ("deny", "agent-credentials", "changed"),
+            ("deny", "destructive", "changed"),
             ("deny", "env-dump", "changed"),
             ("deny", "kernel-self", "changed"),
+            ("review", "opaque-code", "changed"),
             ("review", "persistence", "changed"),
             ("review", "runs-later", "changed"),
             ("deny", "secrets-paths", "changed"),

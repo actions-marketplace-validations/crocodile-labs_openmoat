@@ -107,9 +107,6 @@ start on this machine is named with why. Guide: docs/USAGE.md, \"How each agent 
     /// List what you allowed: permanent rules from `openmoat allow`, active session
     /// grants, and trusted repositories, each with how to take it back.
     Allowed(AllowedArgs),
-    /// Edit ~/.moat/policy.yaml in $VISUAL or $EDITOR; lint it, show the diff and ask
-    /// before applying and re-pinning. Refused unless run from an interactive terminal.
-    Edit,
     /// Keep a secret from the agent: OpenMoat adds it to the policy, shows the diff and
     /// asks, then syncs the sandbox. Refused unless run from an interactive terminal.
     Secret {
@@ -224,7 +221,7 @@ Examples:
 Guide: docs/TEAM.md")]
     Inventory(InventoryArgs),
     /// A second factor on every command that loosens the protection (ADR-117): once
-    /// set up, `allow`, `trust`, `edit`, `doctor --accept` and the other commands that
+    /// set up, `allow`, `trust`, `policy edit`, `doctor --accept` and the other commands that
     /// widen or re-pin ask for a code from your authenticator app as well.
     #[command(after_help = "\
 Try it, with an authenticator app (any that shows time-based codes, on your phone or another device):
@@ -310,7 +307,7 @@ pub struct StatusArgs {
 #[derive(Debug, Args)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "four command-line flags, each of its own: clap reads them as bools"
+    reason = "five command-line flags, each of its own: clap reads them as bools"
 )]
 pub struct InitArgs {
     /// Hosts to install hooks for, without asking. Defaults to every supported host
@@ -343,6 +340,12 @@ pub struct InitArgs {
     /// files the lock pins.
     #[arg(long)]
     pub verbose: bool,
+
+    /// Over drift: also accept a policy change that loosens the policy (each
+    /// loosening is listed first), or one whose previous version is unknown.
+    /// Still asked about, and still only from a terminal.
+    #[arg(long)]
+    pub accept_widening: bool,
 
     #[command(flatten)]
     pub managed: InitManagedArgs,
@@ -571,9 +574,16 @@ pub struct TrustArgs {
 #[derive(Debug, Args)]
 pub struct DoctorArgs {
     /// Accept the current policy and hook files as trusted and re-pin the lock.
-    /// Refused unless run from an interactive terminal.
+    /// Refused unless run from an interactive terminal. A changed policy is
+    /// shown against the version last accepted, and asked about, first.
     #[arg(long)]
     pub accept: bool,
+
+    /// With `--accept`: also accept a policy change that loosens the policy
+    /// (each loosening is listed first), or one whose previous version is
+    /// unknown. Still asked about, and still only from a terminal.
+    #[arg(long, requires = "accept")]
+    pub accept_widening: bool,
 
     /// Also print every check with its paths, each agent's known gaps, and every
     /// place each host sandbox is stricter or wider than the policy.
