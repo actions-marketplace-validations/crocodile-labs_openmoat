@@ -1247,6 +1247,16 @@ back to `false` with `openmoat policy edit` and restart `openmoat proxy`: sessio
 that get no trust files. [ADR-141](adr/ADR-141-credentials-for-hook-only-sessions.md)
 §4 has the design; [POLICY.md](POLICY.md) §9 the details.
 
+To rotate the CA, run `openmoat proxy ca init` again, then restart `openmoat proxy`
+(`openmoat proxy install` again where it runs as a service): the proxy reads the CA when
+it starts. The new key replaces the old one on disk, so nothing can sign with the old
+key once the proxy restarts. Leaf certificates (the per-host certificates the proxy shows
+the session's clients) are made in memory, never written, and valid for three days at
+most, so none outlives the restart by long. Sessions started before the rotation still
+trust the old certificate until their next start, and until the proxy restarts, sessions
+started after it trust a CA the proxy does not sign with yet: their HTTPS to those hosts
+fails, and the token is not sent.
+
 ### git and AWS with a short-lived credential, without `openmoat run`
 
 git and the AWS tools can ask OpenMoat for a credential the proxy mints (`source: { mint:
@@ -1297,8 +1307,8 @@ Under the summary, the upgrade says whether it moves any call toward allow, chec
 bundled calls, cases from both policies' rules and a search over every path, host, name,
 command and request (docs/POLICY.md §8.3). An upgrade that widens is listed case by case and applied only with
 `--accept-widening`; without it nothing changes and the command exits 3. What else
-0.31.0 changes for you (new defaults held for review, remote MCP servers behind the
-gateway, a new audit schema): [INSTALL.md](INSTALL.md#from-0300-to-0310).
+0.32.0 changes for you (`openmoat policy edit`, `doctor --accept` showing the diff, a new
+Claude Code hook to add with `openmoat init`): [INSTALL.md](INSTALL.md#from-0310-to-0320).
 
 The changes are grouped by what they do, read from the policy before and after:
 
@@ -2080,7 +2090,7 @@ openmoat init --hooks-only --hosts codex --format json
 
 ```json
 {
-  "version": "0.31.0", "dry_run": false, "hooks_only": true,
+  "version": "0.32.0", "dry_run": false, "hooks_only": true,
   "home": "/Users/you/.moat", "binary": "/usr/local/bin/openmoat",
   "binary_sha256": "<the hash the lock records>",
   "lock_path": "/Users/you/.moat/policy.lock", "policy_path": "/Users/you/.moat/policy.yaml",

@@ -69,6 +69,10 @@ pub const UNGOVERNED: &str = "ungoverned";
 pub const APPROVED_SESSION: &str = "approved-session";
 /// The guard's deny for an agent below the required protection level.
 pub const PROTECTION_REQUIRED: &str = "protection-required";
+/// The guard's deny, under `sandbox.strict: true`, for every call of an agent
+/// that would run a call unchecked when its hook fails, outside `openmoat run`
+/// (ADR-149).
+pub const HOOK_FAILS_OPEN: &str = "hook-fails-open";
 /// A blocked project settings change, and its audit row.
 pub const PROJECT_SETTINGS: &str = "project-settings";
 /// The review of running code the session wrote.
@@ -81,6 +85,9 @@ pub const UNATTENDED: &str = "unattended";
 pub const CONFIG_CHANGE: &str = "config-change";
 /// A session start that issues nothing.
 pub const SESSION_START: &str = "session-start";
+/// A session end (Claude Code's `SessionEnd` hook): `openmoat proxy` refuses
+/// every credential issued to the session before it (ADR-150).
+pub const SESSION_END: &str = "session-end";
 /// Settings drift within the keys a host's spec allowlists
 /// (`integrity/relaxed.rs`).
 pub const SETTINGS_DRIFT: &str = "settings-drift";
@@ -334,11 +341,13 @@ pub const BUILTIN_RULES: &[BuiltinRule] = &[
     worded(UNGOVERNED, &words::UNGOVERNED),
     quiet(APPROVED_SESSION),
     worded(PROTECTION_REQUIRED, &words::PROTECTION_REQUIRED),
+    worded(HOOK_FAILS_OPEN, &words::HOOK_FAILS_OPEN),
     worded(PROJECT_SETTINGS, &words::PROJECT_SETTINGS),
     worded(SESSION_WRITTEN_CODE, &words::SESSION_WRITTEN_CODE),
     worded(UNATTENDED, &words::UNATTENDED),
     quiet(CONFIG_CHANGE),
     quiet(SESSION_START),
+    quiet(SESSION_END),
     quiet(SETTINGS_DRIFT),
     worded(CANARY, &words::CANARY),
     worded(PUSH_SECRET, &words::PUSH_SECRET),

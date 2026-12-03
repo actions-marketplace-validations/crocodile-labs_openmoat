@@ -534,3 +534,5 @@ allow:
 mod hook_settings;
 /// A home whose name holds a glob character.
 mod literal_dirs;
+/// The proxy CA's key and the session key are never mounted.
+mod proxy_keys;

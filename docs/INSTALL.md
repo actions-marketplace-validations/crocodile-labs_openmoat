@@ -42,7 +42,17 @@ What the two install scripts do ([`scripts/install.sh`](../scripts/install.sh),
    (on Linux the static build, which runs on any distribution) and its `.sha256` file,
    and checks the archive's SHA-256 with `sha256sum`, `shasum` or `openssl` (on Windows,
    `Get-FileHash`). On a mismatch, or with no tool to check it, it stops and installs
-   nothing.
+   nothing. That checksum comes from the same release as the archive, so it catches a
+   damaged download, not a release whose files were replaced. So when the GitHub CLI
+   (`gh`) is installed and signed in, the script also checks the archive's **build
+   attestation**: a signature, kept by GitHub outside the release's files, that says
+   which workflow built this exact file. It runs
+   `gh attestation verify <archive> --repo crocodile-labs/openmoat --signer-workflow crocodile-labs/openmoat/.github/workflows/release.yml --deny-self-hosted-runners`,
+   which passes only for a file OpenMoat's release workflow built on a GitHub-hosted
+   runner. If it fails, the script prints `gh`'s reason, stops and installs nothing.
+   Without `gh` (or when `gh` is not signed in, or too old to have `--signer-workflow`),
+   it says `Not checked: the build attestation` and prints the two commands to check it
+   by hand ([below](#what-each-install-path-verifies)).
 2. **Install.** `openmoat` and `moat` go into `~/.cargo/bin` (`$CARGO_HOME/bin` when
    set). Nothing else is installed, and no administrator rights are needed.
 3. **PATH, only if you say yes.** When that folder is not on your PATH, the script asks
@@ -60,10 +70,20 @@ Options: `sh -s -- --no-init` or `--no-modify-path` skip a question (on Windows,
 `$env:OPENMOAT_NO_INIT = "1"` and `$env:OPENMOAT_NO_MODIFY_PATH = "1"`), and
 `OPENMOAT_VERSION=0.30.0` installs that release instead of the latest.
 
-The two scripts are served from this repository's `main` branch, not from a release. To
-read one before it runs, download it first (`curl -fsSLO <url>`), then run `sh install.sh`
-or `.\install.ps1`. To install only files a release build attested, use the release's own
-installers below and check them with `gh attestation verify` (end of this section).
+To install only an archive whose build attestation was verified, add
+`--require-attestation` (`sh -s -- --require-attestation`) or set
+`OPENMOAT_REQUIRE_ATTESTATION=1` (on Windows, `$env:OPENMOAT_REQUIRE_ATTESTATION = "1"`).
+Then a missing, signed-out or too old `gh` stops the script before it downloads
+anything, and a failed check stops it before it installs anything:
+
+```bash
+# gh installed and signed in first: https://cli.github.com, then gh auth login
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/install.sh | sh -s -- --require-attestation
+```
+
+The two scripts are served from this repository's `main` branch, not from a release, and
+carry no attestation of their own. To read one before it runs, download it first
+(`curl -fsSLO <url>`), then run `sh install.sh` or `.\install.ps1`.
 
 Other ways to install:
 
@@ -125,8 +145,37 @@ Each release carries `sha256.sum`, and every release file (archives, installers,
 
 ```bash
 gh release download --repo crocodile-labs/openmoat --pattern openmoat-installer.sh
-gh attestation verify openmoat-installer.sh --repo crocodile-labs/openmoat
+gh attestation verify openmoat-installer.sh --repo crocodile-labs/openmoat \
+  --signer-workflow crocodile-labs/openmoat/.github/workflows/release.yml --deny-self-hosted-runners
 ```
+
+`gh release download` without a tag fetches the latest release; name one
+(`gh release download v0.31.0 …`) for another. `--signer-workflow` requires that
+OpenMoat's release workflow, `release.yml`, signed the attestation, not another workflow
+in the repository, and `--deny-self-hosted-runners` that it ran on a runner GitHub hosts.
+Both match how releases are built: the workflow's `host` job attests every file with
+`actions/attest-build-provenance`, on `ubuntu-24.04`. `gh attestation verify` needs `gh`
+signed in (`gh auth login`), because it reads the attestations through GitHub's API.
+
+### What each install path verifies
+
+What each way of installing checks before `openmoat` runs on your machine, and whom you
+trust when you use it (the trust boundary). A **checksum** (SHA-256) proves that the bytes
+are the ones the checksum describes, so it guards only against what cannot also change
+the checksum. A **build attestation** is signed through Sigstore, using GitHub's identity
+for the workflow run, and kept by GitHub outside the release's files, so replacing a
+release's files does not replace it.
+
+| Install path | What it checks | Trust boundary |
+|---|---|---|
+| One-line installers (`scripts/install.sh`, `scripts/install.ps1`) with `gh` installed and signed in | The archive's SHA-256 against the release's `.sha256`, then its build attestation: signed by `crocodile-labs/openmoat/.github/workflows/release.yml` on a GitHub-hosted runner. Either failure stops the install. | The script itself, fetched from `main` over HTTPS and not attested; GitHub's attestation store and Sigstore; and whoever can run OpenMoat's release workflow (an attestation says which workflow built a file, not that its source is good). |
+| One-line installers without `gh` (or signed out, or too old) | The archive's SHA-256 against the release's `.sha256` only, and the script says so. With `--require-attestation` or `OPENMOAT_REQUIRE_ATTESTATION=1` it stops instead. | The script from `main`, and the release's files: anyone who can replace a release's archive and its `.sha256` together gets past the checksum. |
+| Homebrew (`brew install crocodile-labs/tap/openmoat`) | Homebrew checks the downloaded archive against the SHA-256 written in the formula, `Formula/openmoat.rb` in `crocodile-labs/homebrew-tap`, which the release workflow pushes after it builds the release. No attestation is checked. | The tap repository and the token that pushes to it, and the release workflow that writes the formula. |
+| `cargo install openmoat --locked` | Cargo checks each `.crate` it downloads against the checksum in the crates.io index, and `--locked` builds the dependency versions in the published `Cargo.lock`. The binary is built on your machine, so there is no release binary to attest. | crates.io and whoever can publish the `openmoat` crates: the release workflow's crates.io trusted publishing, behind the `release` environment's approval. Every dependency's own publishers too. |
+| npm | The `openmoat` command is not published on npm. The library `@openmoat/sdk` is, from the release workflow with `npm publish --provenance`: npm checks each package's integrity hash on install, and `npm audit signatures` checks the registry's signatures and the provenance attestation. | The npm registry, and the release workflow's npm trusted publishing. |
+| The release's own installers (`openmoat-installer.sh`, `openmoat-installer.ps1`) | Each installer file has a build attestation you can check with the `gh attestation verify` command above before you run it. Once running, the shell one checks the archive's SHA-256 only where `sha256sum` exists, so not on macOS. | As for a manual download, for the installer you checked; as for the one-line installers without `gh`, for the archive it then downloads. |
+| Manual download, then `gh attestation verify` (above) | Whatever you check: the build attestation with `--signer-workflow` and `--deny-self-hosted-runners`, and `sha256.sum` if you also compare it. | GitHub's attestation store and Sigstore, and whoever can run OpenMoat's release workflow. Not the release's file hosting alone. |
+| From a clone (`cargo install --locked --path crates/openmoat-cli`) | Git checks the objects it fetches; you build the code you can read. | The repository on GitHub and the commit you build. |
 
 ### Windows (preview)
 
@@ -182,7 +231,7 @@ agent's protection, the steps left to you (only the ones this run needs) and how
 undo:
 
 ```
-OpenMoat 0.31.0 · protecting the agents on this machine
+OpenMoat 0.32.0 · protecting the agents on this machine
 
   Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
 
@@ -582,6 +631,64 @@ Then, in a terminal of your own:
    accept` once after the upgrade: it records what OpenMoat now also reads (your own git
    configuration, the agents' plugin folders), so nothing you already had is held
    ([POLICY.md §5.5](POLICY.md#55-other-hooks-the-agents-run-hooksforeign), ADR-138).
+
+### From 0.31.0 to 0.32.0
+
+What you will see, and what to run:
+
+- **Run `openmoat init` once, for Claude Code's new `SessionEnd` hook** (ADR-150). The hook
+  records when a Claude Code session ends, and from then on `openmoat proxy` refuses that
+  session's proxy credential (`407`) and closes its open connections, so a process the
+  session left running can no longer use the proxy as the session. It matters when the
+  standalone proxy serves Claude Code (`sandbox.proxy_port`). Until you run `openmoat
+  init`, `openmoat doctor` reports Claude Code's `hook entry … is out of date` and the
+  hooks keep working as before. `init` keeps your policy and backs up `settings.json`
+  before it changes OpenMoat's entry.
+- **`openmoat edit` is now `openmoat policy edit`,** beside `policy lint`, `policy diff`
+  and `policy upgrade`. The old name is gone, with no alias; the command works as before.
+  Change scripts or notes that call `openmoat edit`.
+- **`openmoat doctor --accept` now shows what changed** in a policy edited outside
+  `openmoat policy edit`: a diff against the policy as last accepted, then the
+  never-widen check. A change that only narrows asks `y/N`. A change that loosens the
+  policy (`unattended: review` changed to `defer`, a rule removed from `deny`) is listed
+  and is not re-pinned unless you run `openmoat doctor --accept --accept-widening`, which
+  still asks `y/N` and, with the gate on (`openmoat gate setup`), your code. `openmoat
+  init` over a changed policy does the same. The copy OpenMoat compares against,
+  `~/.moat/policy.accepted.yaml`, is written at each re-pin, so a policy pinned by 0.31.0
+  or earlier has none: the first time, OpenMoat says the previous version is unknown,
+  lists where your policy is looser than the default, and asks for `--accept-widening`
+  once ([USAGE.md](USAGE.md#change-the-policy)).
+- **Claude Code's `auto` mode is no longer held by `unattended: review`.** In `auto`,
+  Claude Code runs its own checker on every call and still puts OpenMoat's reviews to
+  you, so a call no rule names (`sleep 10`, a variable) is now left to Claude Code, as in
+  `default`. `bypassPermissions`, and `acceptEdits` for file edits and file commands, are
+  held as before. If you set `unattended: defer` after 0.31.0 only to stop those prompts
+  in `auto`, set it back to `review` with `openmoat policy edit`: that narrows the
+  policy, so it needs no `--accept-widening`, and `openmoat doctor` stops warning.
+- **Strict mode refuses agents whose hook fails open** (ADR-149). With `sandbox.strict:
+  true`, every call of an agent that runs a call unchecked when OpenMoat's hook crashes
+  or cannot start is denied outside `openmoat run` (`hook-fails-open`): the Cline CLI and
+  the Continue CLI, and Claude Code unless every copy found is 2.1.295 or later and
+  OpenMoat's entry carries `onFailure: "block"` (which `openmoat init` writes). `openmoat
+  doctor` names each such agent and its fix, and `doctor --verbose` lists every agent's
+  hook-failure state ([LIMITS.md](LIMITS.md)). Without strict mode nothing changes.
+- **The one-line installers check the build attestation** too. `scripts/install.sh` and
+  `scripts/install.ps1`, with `gh` installed and signed in, run `gh attestation verify`
+  on the release archive after its SHA-256, and install nothing when it fails. Without
+  `gh` they say only the SHA-256 was checked and print the commands to check the
+  attestation by hand; `--require-attestation` (`OPENMOAT_REQUIRE_ATTESTATION=1`) makes
+  them stop instead ([What each install path verifies](#what-each-install-path-verifies)).
+- **Some calls are decided more strictly:** a command inside `function f { … }` or after
+  `coproc`, an unquoted `*`, `?` or `[` that may expand to a protected name (`gh auth
+  tok*`), a `cd` into a glob, and `rm -rf ../*` or `cd ..; rm -rf *` reaching the home
+  directory are now denied where the plain command is; an `alias` definition, and a key
+  or `.env` file name after a `cd` to a directory OpenMoat cannot know (`cd "$X"; cat
+  id_rsa`), need review. Nothing to run.
+- **The audit chain check uses the audit key for its boundary:** a log whose hashes were
+  removed after the key's start, or whose schema version was set back while an audit key
+  exists, is now reported as broken by `openmoat doctor`, `audit checkpoint`, `audit
+  evidence`, `audit anchor` and `provenance`, and no new event is recorded on top of it.
+  A log from before the chain still verifies. Nothing to run.
 
 ### From 0.30.0 to 0.31.0
 
@@ -1044,7 +1151,7 @@ table is generated from each agent's `HostSpec` (`OPENMOAT_TEST_UPDATE_DOCS=1 ca
 <!-- generated:hosts-install -->
 | Agent | Directory | Moved by | Hook file | Entries `openmoat init` writes |
 |---|---|---|---|---|
-| Claude Code | `~/.claude` | `CLAUDE_CONFIG_DIR` | `settings.json` | `PreToolUse` (600 s), `ConfigChange` (60 s), `SessionStart` (60 s), `PostToolUse` (60 s) |
+| Claude Code | `~/.claude` | `CLAUDE_CONFIG_DIR` | `settings.json` | `PreToolUse` (600 s), `ConfigChange` (60 s), `SessionStart` (60 s), `PostToolUse` (60 s), `SessionEnd` (60 s) |
 | Codex | `~/.codex` | `CODEX_HOME` | `hooks.json` | `PreToolUse` (600 s), `PostToolUse` (60 s) |
 | Cursor | `~/.cursor` | `CURSOR_CONFIG_DIR` | `hooks.json` | `beforeShellExecution` (600 s), `beforeMCPExecution` (600 s), `beforeReadFile` (600 s), `preToolUse` (600 s), `beforeTabFileRead` (600 s) |
 | OpenClaw | `~/.openclaw` | `OPENCLAW_STATE_DIR` | `openclaw.json` | `before_tool_call` (60 s) |

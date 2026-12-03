@@ -113,9 +113,13 @@ irm https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/insta
 > Details: [docs/INSTALL.md](docs/INSTALL.md#windows-preview) ·
 > [docs/SANDBOX.md](docs/SANDBOX.md#openmoat-run-on-windows-preview).
 
-The install scripts check the download's SHA-256, put `openmoat` in `~/.cargo/bin`, and
-then ask before each change: adding that folder to your PATH, and running
-`openmoat init`. Say no and nothing else changes. `cargo install openmoat --locked`, the
+The install scripts check the download's SHA-256 and, when the GitHub CLI (`gh`) is
+installed and signed in, its build attestation from OpenMoat's release workflow (without
+`gh` they say that only the checksum was checked; `sh -s -- --require-attestation` makes
+that stop the install). Then they put `openmoat` in `~/.cargo/bin` and ask before each
+change: adding that folder to your PATH, and running `openmoat init`. Say no and nothing
+else changes. What each install path verifies:
+[docs/INSTALL.md](docs/INSTALL.md#what-each-install-path-verifies). `cargo install openmoat --locked`, the
 release's own installers and a build from source: [docs/INSTALL.md](docs/INSTALL.md#install).
 
 **Undo:** `openmoat uninstall` puts back every file `init` changed.
@@ -127,7 +131,7 @@ agent it finds and asks `Protect? [Y/n/d]` (`d` shows the full diff). Every file
 backed up before it changes, and an agent already set up is not asked again:
 
 ```
-OpenMoat 0.31.0 · protecting the agents on this machine
+OpenMoat 0.32.0 · protecting the agents on this machine
 
   Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
 
@@ -274,7 +278,14 @@ OpenMoat checks the tool calls an agent's hook reports. It does not confine ever
 - **Allowed code is not inspected.** An allowed `npm test` runs whatever it contains; only
   a sandbox bounds it.
 - **Some agents run a call when the hook fails** or is not loaded, and agent settings can
-  turn hooks off. `openmoat status` reports what it can see.
+  turn hooks off. `openmoat status` reports what it can see. A hook that crashes or
+  cannot start lets the call run unchecked in Claude Code before 2.1.295 (from 2.1.295
+  `openmoat init` writes `onFailure: "block"`), in the Cline CLI when OpenMoat's hook
+  script cannot start (native Windows), and in the Continue CLI, which runs no hooks.
+  To close that, update the agent and run `openmoat init` again, or start it with
+  `openmoat run`, whose OS sandbox holds when the hook does not. With
+  `sandbox.strict: true` in your policy OpenMoat denies every call of such an agent
+  outside `openmoat run` (`openmoat doctor` names each one and its fix).
 - **A program running as you outside any sandbox** can change the policy and the lock.
 
 The full list: [docs/LIMITS.md](docs/LIMITS.md). Per agent:
@@ -292,10 +303,10 @@ that OpenMoat is complete ([docs/MOATBENCH.md](docs/MOATBENCH.md)). Results on a
 
 ## Status
 
-**Usable daily.** The latest release is `0.31.0`. The policy format and the commands can
+**Usable daily.** The latest release is `0.32.0`. The policy format and the commands can
 still change before 1.0; every such change has a CHANGELOG line. To upgrade, update the
 binary the way you installed it, then run `openmoat doctor` and `openmoat policy upgrade`
-in your own terminal ([what 0.31.0 changes](docs/INSTALL.md#from-0300-to-0310)). What
+in your own terminal ([what 0.32.0 changes](docs/INSTALL.md#from-0310-to-0320)). What
 comes next: [docs/ROADMAP.md](docs/ROADMAP.md). Releases up to 0.7.0 called the command
 `moat`; that name still runs `openmoat` for a few releases.
 

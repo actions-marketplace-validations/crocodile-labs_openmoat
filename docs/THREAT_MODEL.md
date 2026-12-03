@@ -766,7 +766,19 @@ something OpenMoat claims to stop.
   each Bash command, by its own account inlining them into the command line it starts.
   OpenMoat makes the file readable by the person's account alone, but a process of the same user that can read
   another session's file, or the command lines of its shell, can send as that session.
-  A tainted session that does so sends under a clean session's taint. The default
+  A tainted session that does so sends under a clean session's taint, until that
+  session ends. Every process the session's commands start, a background one
+  included, inherits the credential: under the hook alone Claude Code, not OpenMoat,
+  starts them, and each needs it to reach the network, so it cannot be narrowed below
+  the session. What limits such a process is what limits the session: the policy's
+  allow rules and the session's taint at the proxy, a secret's `allow` rules inside a
+  decrypted tunnel, the 24-hour expiry, and the session's end. Claude Code's
+  `SessionEnd` hook records the end; from then on the proxy refuses every credential
+  issued to the session before it (`407`, the helper protocol too) and closes its open
+  connections at their next taint check, so neither a process the session left running
+  nor anyone it handed the credential to can replay it; a resume issues a new one
+  (ADR-150). A session Claude Code does not end through the hook (killed, crashed, the
+  hook timed out, hooks turned off) keeps its credential until it expires. The default
   policy does not deny reading `~/.claude/session-env/` to sandboxed commands, since
   whether Claude Code reads the file from inside the sandbox is not documented; a
   policy that denies it closes that path where Claude Code reads the file outside.
@@ -928,6 +940,47 @@ something OpenMoat claims to stop.
     in the run can only change what it itself trusts;
   - while the run lasts, plaintext of terminated requests and answers in the proxy's
     memory (outside the sandbox).
+- **The standalone proxy's TLS interception is attack surface (ADR-043, ADR-062,
+  ADR-141 §4, ADR-150).** With a proxy CA, `openmoat proxy` decrypts the tunnels of
+  Claude Code sessions to `requests:` hosts, and with `sandbox.proxy_tls_sessions` to
+  the hosts of `tls: terminate` secrets. Three parts can be attacked, each with its
+  limit:
+  - *The CA's key.* Whoever holds it can sign a certificate that every session given
+    the trust files accepts for the CA's hosts. It is made by `openmoat proxy ca init`
+    alone (person-only), written owner-only (0600) in `~/.moat/proxy-ca/`, refused when
+    others may read it or replace its folder, and pinned in the policy lock. No sandbox
+    OpenMoat writes lets a command read it: tests check Seatbelt's profile, Claude Code's
+    `denyRead`, Landlock's grants and the Isolated tier's mounts (the `proxy_keys` tests
+    in `crates/openmoat-cli/src/sandbox/`), and `kernel-self` denies it to the agent's
+    own tools. A session gets the certificate, never the key. The CA's name constraints
+    limit it to the hosts it was made for, with no IP address, so a stolen key signs
+    for nothing else. Leaf certificates are made in memory per host, never written, and
+    valid for three days at most. Rotation is `openmoat proxy ca init` again, then a
+    restart of the proxy ([USAGE.md](USAGE.md)); a session started before it trusts the
+    old certificate, whose key is gone, until it starts again. Limits: a process of the
+    person's own account outside every sandbox can read the key, as it can every file
+    of that account; and the CA lasts a year unless rotated.
+  - *TLS and HTTP parsing.* The agent's side of a decrypted tunnel and the host's
+    answer are parsed by the proxy, outside the sandbox. TLS is rustls (HTTP/1.1 only,
+    HTTP/2 refused in the handshake); HTTP is `httparse` and the proxy's own body and
+    answer readers. The `proxy_parse` fuzz target covers the request head and the
+    `ClientHello` before a tunnel; `tunnel_exchange` covers the exchange inside one: the
+    head and its `Host` against the CONNECT host, the leak check, the request and
+    `allow` rules, chunked and sized bodies, one request per tunnel, and the answer's
+    search for brokered values, and asserts that no second request, no other host's
+    secret and no brokered value in an answer gets through. Limits: rustls's own
+    parsing is not fuzzed here (rustls fuzzes it upstream), and a parser bug the fuzzers
+    have not found runs with the proxy's rights: the secrets' values and the CA's key
+    are in its memory.
+  - *Credential inheritance.* Which session a tunnel belongs to, and whether it may be
+    decrypted, comes from the session's proxy credential, which every process of the
+    session inherits (the item "A proxy credential is shared by everything in its
+    session" above). The trust mark is signed, so a session issued without the trust
+    files is never decrypted and cannot claim to be one
+    (`crates/openmoat-cli/src/proxy_session/tests.rs`,
+    `crates/openmoat-proxy/src/session/tests.rs`). Limits: a process that holds a
+    session's credential sends as that session, under its taint and rules, until the
+    credential expires or the session ends.
 - **By default the host sandboxes' own proxies decide network.** The default is no
   `sandbox.proxy_port`. Claude Code's and Codex's proxies then enforce the policy's
   domain names, with no direct route out. They do not write OpenMoat's audit log and
@@ -1018,6 +1071,24 @@ something OpenMoat claims to stop.
   | Ours: no decision by the guard's deadline (30 s, `GUARD_BUDGET_S`, or the host's shortest limit less 5 s: 25 s for Hermes Agent; ADR-120) | deny in the payload's event's format, exit 2, written once by a watchdog thread whatever the decision is stuck on; listed in `~/.moat/guard-hangs.log`, and in the audit log as `hook-deadline` where it can still be written | same | same | same | same | same, at 25 s | same | same | deny on stdout, exit 0 | same | same | same |
   | Ours: the guard cannot answer at all before the host's limit (stopped, or killed with the hook command) | the host's "Hook times out" row | same | same | same | same | same | same | same | same | same | same | same |
   | Ours: hook missing, out of date or naming a binary that does not exist | `openmoat status` and `openmoat doctor`: `not protected` | same | same, and an entry without `failClosed: true` | same (the plugin file and its `openclaw.json` entries); a plugin that has not reported loading since it was written or OpenClaw changed is a note (ADR-042) | same | same, and a hook its `shell-hooks-allowlist.json` does not approve or an entry without `fail_closed: true` | same (the script, which OpenMoat owns whole) | same, and an entry without `on_failure: block` (stale) | same, and an entry with `enabled` not `true` | not applicable: `cn` fires no hooks (below) | same, and `disableAllHooks` in its settings | same |
+
+  With OpenMoat's hook entry as `openmoat init` writes it (the fail-closed flags above,
+  and the hook command's own exit 2 where the guard could not run, ADR-109), each agent
+  has one state, derived from its `HostSpec::hook_failure` (`HookFailure::state`):
+  **fails closed**; **fails open**: the Cline CLI (its hook script cannot start on native
+  Windows, and Cline has no setting that blocks a failed hook) and the Continue CLI (it
+  runs no hooks); or **fails closed from a version**: Claude Code from 2.1.295, with
+  `onFailure: "block"` on OpenMoat's entry, and open before. The generated table in
+  [LIMITS.md](LIMITS.md#if-the-hook-fails) lists every agent's state. A hook that fails
+  open is a gap only when the hook fails, but nothing then checks the call. Two ways close
+  it: an agent version that blocks (update it, then run `openmoat init`, which writes the
+  flag), or `openmoat run`, whose OS sandbox holds whether or not the hook answers. With
+  `sandbox.strict: true` in the person's policy, `openmoat guard` denies every call of an
+  agent whose hook fails open with `hook-fails-open`, outside `openmoat run`: for Claude
+  Code, unless every copy found on `PATH` and in an editor extension reports 2.1.295 or
+  later and OpenMoat's entry carries the flag; a version that cannot be read is a refusal
+  (ADR-149). `openmoat doctor` names each such agent with its fix, and `doctor --verbose`
+  lists every agent's state.
 
   What `openmoat status` and `openmoat doctor` print as each host's `known gaps`, and what the
   host does when its hook fails, generated from its `HostSpec` (`gaps`,
