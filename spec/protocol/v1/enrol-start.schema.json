@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EnrolStart",
+  "description": "The machine starts a sign-in for `org`.",
+  "type": "object",
+  "properties": {
+    "arch": {
+      "description": "The architecture.",
+      "$ref": "#/$defs/Platform"
+    },
+    "hostname": {
+      "description": "The machine's own computer name, which the consent page shows so the\nperson can tell their machine's sign-in from one someone else\nstarted. The one host name that leaves the machine, and only here; a\nrename is sent again by a later enrolment (a rename message: later).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MachineName"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "openmoat_version": {
+      "description": "The `openmoat` release enrolling.",
+      "$ref": "#/$defs/ReleaseVersion"
+    },
+    "org": {
+      "description": "The organisation the person named.",
+      "$ref": "#/$defs/OrgSlug"
+    },
+    "os": {
+      "description": "The operating system.",
+      "$ref": "#/$defs/Platform"
+    },
+    "v": {
+      "description": "The protocol version.",
+      "$ref": "#/$defs/Version"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "org",
+    "openmoat_version",
+    "os",
+    "arch"
+  ],
+  "$defs": {
+    "MachineName": {
+      "description": "a computer name: 1 to 63 lowercase letters, digits, `-` or `.`",
+      "type": "string",
+      "pattern": "^[a-z0-9.-]{1,63}$"
+    },
+    "OrgSlug": {
+      "description": "an organisation: a lowercase letter or digit, then up to 62 lowercase letters, digits or `-`",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "Platform": {
+      "description": "a platform name: 1 to 16 lowercase letters, digits or `_`",
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,16}$"
+    },
+    "ReleaseVersion": {
+      "description": "a version: a digit, then up to 31 letters, digits, `.`, `-` or `+`",
+      "type": "string",
+      "pattern": "^[0-9][0-9A-Za-z.+-]{0,31}$"
+    },
+    "Version": {
+      "description": "The protocol version, `major.minor` (ADR-152 decision 3).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    }
+  }
+}
