@@ -8,7 +8,8 @@ ClientHello; tunnel_exchange from requests and answers inside a decrypted
 tunnel; repo_policy_merge from the conformance fixtures' repository
 policies; check_diff_parse from check-diff's test diffs; mcp_relay_framing
 from host and server message scripts; protocol_messages from the Cloud
-protocol's examples and conformance commands. Run from the repository root:
+protocol's examples and conformance commands; api_request from request
+heads to `openmoat serve`. Run from the repository root:
 
     python3 fuzz/seed_corpus.py
 """
@@ -25,7 +26,7 @@ CORPUS = os.path.join(ROOT, "fuzz", "corpus")
 def write(target: str, data: bytes) -> None:
     directory = os.path.join(CORPUS, target)
     os.makedirs(directory, exist_ok=True)
-    with open(os.path.join(directory, hashlib.sha1(data).hexdigest()), "wb") as f:
+    with open(os.path.join(directory, hashlib.sha256(data).hexdigest()), "wb") as f:
         f.write(data)
 
 
@@ -244,4 +245,31 @@ for flags, share in [
     (2, b"sessions,taint,usage,identities,team,local_state,check_diff"),
 ]:
     write("cloud_client", bytes([flags]) + share)
+
+# api_request: request heads to `openmoat serve`, with and without a bearer value,
+# from this server and from another site, on each endpoint. The bearer value is a
+# fixed, made-up sample of the right length, not a credential.
+SAMPLE_BEARER = b"ab" * 32
+for target in [
+    b"/",
+    b"/sessions/abc",
+    b"/assets/index-1a2b.js",
+    b"/api/v1/inbox",
+    b"/api/v1/findings?view=all&type=secrets",
+    b"/api/v1/analytics?range=30d",
+    b"/api/v1/machines?search=a%20b&protection=none",
+    b"/api/v1/machines/local",
+    b"/api/v1/sessions/" + b"a" * 64,
+    b"/api/v1/decisions?verdicts=deny,review&tools=file&cursor=9&limit=5",
+    b"/api/v1/decisions?after=3",
+    b"/api/v1/search?q=secret",
+]:
+    for headers in [
+        b"Host: 127.0.0.1:41234\r\nAuthorization: Bearer " + SAMPLE_BEARER + b"\r\n",
+        b"Host: 127.0.0.1:41234\r\n",
+        b"Host: evil.example:41234\r\nAuthorization: Bearer " + SAMPLE_BEARER + b"\r\n",
+        b"Host: localhost:41234\r\nOrigin: http://evil.example\r\nAuthorization: Bearer "
+        + SAMPLE_BEARER + b"\r\n",
+    ]:
+        write("api_request", b"GET " + target + b" HTTP/1.1\r\n" + headers + b"\r\n")
 print(f"seeded {len(commands)} commands and {len(repo_policies)} repository policies")
