@@ -5,9 +5,10 @@ read from it. The decision behind it is
 [ADR-152](../../docs/adr/ADR-152-cloud-protocol-v1.md); the code is the
 `openmoat-protocol` crate (`crates/openmoat-protocol`).
 
-**Status:** the messages, their schemas and their tests exist. No OpenMoat command sends
-them yet. `openmoat cloud enrol`, the Cloud sink of `openmoat audit deliver` and the
-Cloud approval channel are still to be built.
+**Status:** the messages of v1.0 and v1.1, their schemas and their tests exist.
+`openmoat cloud enrol`, `cloud leave` and `cloud status` use the enrolment messages and
+`machine-leave`; the Cloud approval channel and `openmoat team update --from <url>` are
+still to be built ([Open items](#open-items) says what each command sends today).
 
 Terms used below:
 
@@ -20,8 +21,10 @@ Terms used below:
 - **Keyed hash:** HMAC-SHA-256 of a value under a secret key. The same value gives the
   same hash under the same key, so a console can group equal commands. Without the key,
   nobody can test a guess against a hash.
-- **Organisation key:** the 32-byte HMAC key an organisation makes on its own side. A
-  person installs it on each machine at enrolment. Cloud never receives it.
+- **Organisation key:** the 32-byte HMAC key the keyed hashes are made under. For
+  Personal and Teams (`cloud_held`), Cloud makes it, keeps it encrypted and never uses
+  it, and sends it to each machine at enrolment; for Business and Enterprise
+  (`customer_held`), the organisation makes it and Cloud never has it (ADR-156).
 
 ## Where the definition is
 
@@ -35,6 +38,7 @@ from those types and committed:
 | [`v1/enrol-start.schema.json`](v1/enrol-start.schema.json), [`enrol-started`](v1/enrol-started.schema.json), [`enrol-poll`](v1/enrol-poll.schema.json), [`enrol-poll-result`](v1/enrol-poll-result.schema.json) | enrolment |
 | [`v1/approval-request.schema.json`](v1/approval-request.schema.json), [`approval-answer`](v1/approval-answer.schema.json) | approvals of held calls |
 | [`v1/team-bundle-descriptor.schema.json`](v1/team-bundle-descriptor.schema.json) | a team bundle's files, for `openmoat team update --from <url>` |
+| [`v1/team-apply-report.schema.json`](v1/team-apply-report.schema.json), [`check-diff-report`](v1/check-diff-report.schema.json), [`machine-leave`](v1/machine-leave.schema.json) | v1.1: a team bundle's apply result, the merge check's result, a machine leaving |
 
 The witness request and answer are C2SP text, not JSON, so they have no schema (see
 [Checkpoints and witnesses](#checkpoints-and-witnesses)).
@@ -60,7 +64,8 @@ OPENMOAT_TEST_UPDATE_SCHEMAS=1 cargo test -p openmoat-protocol
 
 ## Versions
 
-Every JSON message has a `v` field, `"major.minor"`; this version is `"1.0"`.
+Every JSON message has a `v` field, `"major.minor"`; this version is `"1.1"`, and a
+receiver at 1.1 reads `"1.0"` too.
 
 - Within a major version, a change only adds things: a new optional field or a new
   message. Nothing is removed, renamed or retyped. A change lands in this repository
@@ -182,9 +187,16 @@ Device Authorization Grant, RFC 8628), a sign-in for a machine without a browser
    - `pending`: wait and poll again;
    - `slow_down`: wait the new interval it gives;
    - `denied` or `expired`: stop;
-   - `enrolled`: the machine's id, its token and the API URL.
-5. The machine stores the token owner-only under `~/.moat/delivery/`, where agents can
-   neither read nor write it, and adds the Cloud sink to `delivery.yaml`. Every agent
+   - `enrolled`: the machine's id, its token and the API URL; in v1.1 also `key_mode`
+     (`cloud_held` or `customer_held`; absent means `customer_held`), `org_key` (64 hex
+     digits, `cloud_held` only, never shown in `Debug`), and `account_email` and
+     `org_name` for the terminal to show. Example:
+     [`enrol-poll-result.cloud-held.json`](v1/examples/enrol-poll-result.cloud-held.json).
+5. The machine takes the organisation key from `--org-key`, from the system file an
+   administrator installed, or, for `cloud_held`, from the answer; a `customer_held`
+   answer with no key on the machine stops the enrolment. It stores the token and the
+   key owner-only under `~/.moat/delivery/`, where agents can neither read nor write
+   them, and adds the Cloud sink to `delivery.yaml`. Every agent
    call is denied until a person accepts the new sink with `openmoat doctor --accept`.
 
 The token is the machine's alone and can be revoked from the console. In the protocol
@@ -270,12 +282,55 @@ These are known gaps and planned changes; each is done in its own change.
   `openmoat_audit::KnownSecrets` comes with the Cloud sink.
 - **A rename message.** A renamed computer's new name reaches Cloud only with the next
   enrolment for now.
-- **The commands.** Still to be built: `openmoat cloud enrol`, the Cloud sink, the Cloud
-  approval channel, and `openmoat team update --from <url>`, whose decision is
+- **The commands.** Built: `openmoat cloud enrol`, `cloud leave` and `cloud status`
+  (enrolment and `machine-leave`). Still to be built: the Cloud sink's sending in
+  `openmoat audit deliver`, the readers that fill each v1.1 group (session events,
+  transcript usage, taint steps, repository remotes), the Cloud approval channel, and
+  `openmoat team update --from <url>`, whose decision is
   [ADR-155](../../docs/adr/ADR-155-team-bundles-from-cloud.md).
-- **Version 1.1.** [ADR-153](../../docs/adr/ADR-153-cloud-protocol-v1-1-opt-in-additions.md)
-  decides the next additions, each off until a machine's `delivery.yaml` turns its group
-  on: taint steps, session start and end, model and token usage, repository and MCP
-  server hashes, the team bundle's apply result, local-grant and secret-broker counts,
-  the merge check's result, and `cloud leave`. None is in the crate yet; this page
-  describes v1.0.
+
+## Version 1.1
+
+[ADR-153](../../docs/adr/ADR-153-cloud-protocol-v1-1-opt-in-additions.md) adds, each as
+an optional field or a new message, and each off until the Cloud sink's `share:` in the
+machine's accepted `delivery.yaml` lists its group:
+
+| Group | What it adds |
+|---|---|
+| `taint` | `MetadataEvent.taint`: `{kind, rule}` for a call that made its session stricter; `kind` is `secret_read`, `untrusted_content` or `injected_input` |
+| `sessions` | `DecisionBatch.sessions`: a session's start or end, its cause from a closed list, `under_run` and `strict` |
+| `usage` | `DecisionBatch.usage`: a session's model (`ModelName`) and token counts; a count the host does not report is absent, never zero |
+| `identities` | `CallMetadata.repository` and `.repository_previous` (`RepositoryHash`), `.mcp_server` (`McpServerHash`), `InventorySnapshot.mcp.servers_hashed` |
+| `team` | `MetadataEvent.shadow`, `InventorySnapshot.policy.team.pending_serial`, and the `team-apply-report` message |
+| `local_state` | `InventorySnapshot.grants` and `.broker`: counts and booleans only |
+| `check_diff` | the `check-diff-report` message, sent from CI |
+
+`share_names: true` (which needs `identities`) adds `CallMetadata.names`: the
+repository's path on its host and the MCP server's configured name, each a
+`DisplayName` (1 to 100 characters: words of letters, digits, `_`, `@`, `+`, `~` and
+`-` joined by single `.`, `/` or `:`), masked by the machine first; a name of another
+shape is left out. `machine-leave` belongs to no group: leaving is always possible.
+
+**Writing for a 1.0 receiver.** Every object refuses fields it does not define, so a
+1.0 receiver would refuse a 1.1 field rather than half-read it. A 1.1 sender writing for
+1.0 (`Message::written_for`) leaves out every field above and holds the new messages
+(`Share::sends`) until the receiver reads 1.1. `Limit::limit` takes out what each group
+that is off would add; a sink calls both before it sends.
+
+**Repository hashes.** A repository is hashed under the repository key, never under
+the organisation key, so CI can make the same hash without holding the organisation key:
+
+```text
+repository key  = HKDF-SHA-256(input key = organisation key,
+                               salt = the organisation's repository salt (32 bytes),
+                               info = "openmoat/ci/repository/v1")
+repository hash = HMAC-SHA-256(repository key,
+                               "openmoat-cloud-repository-v1\n" || identity)
+identity        = the origin remote's host and path, lower-cased, without scheme,
+                  user, password, port or ".git": github.com/acme/api
+```
+
+A remote without a host (a local path, `file://`) gets no hash; the working directory's
+path is never hashed. MCP server hashes are HMAC-SHA-256 under the organisation key with
+the prefix `openmoat-cloud-mcp-server-v1\n`. The crate's tests hold the derivation to
+RFC 5869's first test vector and to a vector computed outside the crate.

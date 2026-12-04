@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use crate::home::{Home, write_private};
 use crate::install::{HookState, HostConfig};
 
+pub mod absent;
 pub mod accepted;
 pub mod binary;
 mod checkpoint;
