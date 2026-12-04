@@ -1,0 +1,512 @@
+/* @openmoat/console: what one console screen owns. Every shared part, the page frame,
+   toolbars, filters, tabs, menus, the palette and their variants, is in @openmoat/ui
+   ("Console controls"); this file holds only one screen's own layout, on @openmoat/ui's
+   tokens, with no colour written directly. */
+
+/* ---- the shell: the sidebar stays, the page scrolls ---- */
+.app-shell {
+  height: 100vh;
+}
+.app-body > .main {
+  overflow-y: auto;
+}
+.top-bar {
+  position: relative;
+}
+
+/* ---- Overview (Console-Overview, EmptyMachines, Overview-Personal) ---- */
+.setup-card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 18px;
+}
+.setup-summary {
+  width: 190px;
+  flex: none;
+  gap: 6px;
+}
+.setup-card > .setup-steps {
+  flex: 1;
+}
+.setup-aside {
+  align-items: flex-end;
+  flex: none;
+  gap: 6px;
+}
+.top-list {
+  padding: 16px 18px;
+}
+.top-list .h2 {
+  margin-bottom: 6px;
+}
+.top-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-sm);
+}
+.top-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-name.mono {
+  font-size: var(--text-small);
+  color: var(--ink);
+}
+.top-value {
+  font-size: var(--text-meta);
+  color: var(--faint);
+}
+.top-note {
+  margin: 8px 0 0;
+  font-size: var(--text-tiny);
+  color: var(--faint);
+}
+.empty-hero {
+  padding: 24px 48px;
+}
+.empty-title.lg {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+.empty-command {
+  width: 620px;
+  max-width: 100%;
+  text-align: left;
+}
+.mini-head {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  background: var(--strip);
+}
+.mini-empty {
+  margin: 0;
+  padding: 26px 16px;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* ---- one machine (Console-States, middle card) ---- */
+.machine-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.machine-card .kv {
+  --kv-key: 130px;
+}
+
+/* ---- Agents (Console-Agents): the filter card, and an agent's mark ---- */
+.filter-card {
+  padding: 14px 16px;
+}
+.agent-cell {
+  gap: 10px;
+}
+.agent-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+
+/* ---- Live activity (Console-Live): the query line and the verdict counts ---- */
+.search-query {
+  max-width: none;
+  height: 38px;
+}
+.query-text {
+  font-size: var(--text-small);
+  color: var(--ink-2);
+}
+.query-hint {
+  margin-left: auto;
+  font-size: var(--text-meta);
+}
+.verdict-chip {
+  height: 30px;
+  border: 0;
+  cursor: pointer;
+}
+.verdict-chip[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* ---- one session (Console-SessionDetail) ---- */
+.session-head {
+  padding: 16px 20px;
+}
+.session-title {
+  font-size: 19px;
+}
+.pills-row {
+  gap: var(--space-2);
+  font-size: var(--text-meta);
+}
+.kv-columns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.kv-columns dt {
+  font-size: var(--text-tiny);
+  color: var(--muted);
+}
+.kv-columns dd {
+  margin: 2px 0 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.event-row {
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-sm);
+}
+.event-time {
+  width: 46px;
+}
+.event-tool {
+  width: 64px;
+  color: var(--ink-2);
+}
+.event-call {
+  flex: 1;
+  min-width: 0;
+}
+.taint-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 6px;
+  padding: 0 0 12px 14px;
+  border-left: 2px solid var(--line);
+}
+.taint-step:last-child {
+  border-left-color: transparent;
+}
+.taint-dot {
+  position: absolute;
+  left: -7px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--seg-sandbox);
+}
+.taint-review .taint-dot {
+  background: var(--seg-review);
+}
+.taint-deny .taint-dot {
+  background: var(--seg-deny);
+}
+.taint-now .taint-dot {
+  border: 2px solid var(--seg-defer);
+  background: var(--surface);
+}
+.taint-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* ---- Approvals (Console-Approvals) ---- */
+.grid-approvals {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  align-items: start;
+  gap: var(--space-4);
+}
+.grid-approvals > .col {
+  gap: 14px;
+}
+.approval-head {
+  gap: 10px;
+}
+.approval .ink {
+  color: var(--ink);
+}
+.call-text {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--code);
+  color: var(--code-fg);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-del {
+  color: var(--t-deny);
+}
+.diff-add {
+  color: var(--t-allow);
+}
+.approval-reason {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+}
+.btn2.decline {
+  color: var(--deny);
+}
+.approval-confirm {
+  flex-wrap: wrap;
+}
+.side-card {
+  gap: var(--space-2);
+  padding: 16px 18px;
+}
+.list-row {
+  height: 40px;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-sm);
+}
+.list-row:last-child {
+  border-bottom: 0;
+}
+@media (max-width: 1100px) {
+  .grid-approvals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Policies (Console-Policies) ---- */
+.bundle-card {
+  gap: 22px;
+  padding: 14px 18px;
+}
+.kv-stack {
+  gap: 2px;
+}
+.bundle-name {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.setting-tags {
+  gap: 6px;
+}
+.draft-bar {
+  padding: 10px 16px;
+}
+.draft-bar .btn,
+.draft-bar .btn2 {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: var(--text-sm);
+}
+.rule-grid {
+  gap: var(--space-3);
+}
+.rule-card {
+  gap: 6px;
+  min-height: 128px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.rule-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.rule-why {
+  line-height: 1.45;
+}
+.rule-foot {
+  margin-top: auto;
+}
+.rule-id {
+  font-size: 10.5px;
+}
+
+/* ---- Secrets (Console-Secrets): a deny count in a tinted tile ---- */
+.kpi-alert {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  box-shadow: none;
+}
+.kpi-alert.bad {
+  background: var(--deny-bg);
+  color: var(--deny);
+}
+.kpi-alert-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.kpi-alert-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+/* ---- the connect panel (Setup-Easy-2-Connect, Setup-Easy-3-Connected) ---- */
+.connect-page {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) 0;
+  background-image: radial-gradient(640px 380px at 50% 0%, var(--glow), transparent 70%);
+}
+.connect-card {
+  align-items: center;
+  gap: var(--space-4);
+  width: 840px;
+  max-width: 100%;
+  padding: 34px 48px 30px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+}
+.connect-card > .code {
+  width: 100%;
+}
+.connect-card .btn {
+  min-height: 42px;
+  padding: 0 26px;
+  font-size: var(--text-md);
+}
+.connect-steps {
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.connect-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.connect-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  font-size: var(--text-xs);
+}
+.connect-step.done {
+  color: var(--accent);
+  font-weight: 600;
+}
+.connect-step.done .connect-mark {
+  border: 0;
+  background: var(--button);
+  color: var(--on-button);
+}
+.connect-step.current {
+  color: var(--ink);
+  font-weight: 700;
+}
+.connect-step.current .connect-mark {
+  border: 2px solid var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.connect-sep {
+  width: 32px;
+  height: 2px;
+  background: var(--line);
+}
+.connect-titles {
+  text-align: center;
+}
+.connect-title {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.connect-title:focus:not(:focus-visible) {
+  outline: none;
+}
+.connect-sub {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.connect-skel {
+  width: 100%;
+  height: 52px;
+}
+.connect-how {
+  width: 100%;
+  gap: 10px;
+}
+.connect-how-item {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.connect-wait {
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--strip);
+}
+.connect-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--allow-bg);
+  color: var(--allow);
+  font-size: 28px;
+  font-weight: 800;
+  box-shadow: 0 0 0 8px var(--accent-halo);
+}
+.connect-feed {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.connect-feed-head {
+  gap: var(--space-2);
+  padding: 10px 16px;
+}
+.connect-feed-row {
+  height: 42px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.feed-time {
+  width: 64px;
+}
+.feed-agent {
+  width: 100px;
+  font-size: var(--text-sm);
+}
+.feed-tool {
+  width: 48px;
+}
