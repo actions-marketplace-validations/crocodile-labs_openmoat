@@ -1,14 +1,16 @@
 //! `moat allow`: turn a `review` (a shell command or a file action) into a session
 //! grant or a standing rule, allow a site or a directory, until removed or for a
 //! while (`--for`), remove a standing rule, or remove those that ended (`--prune`).
+//! The review is the newest (`--last`) or one held call named by its id
+//! (`openmoat allow 5be1c0`, [`review`]).
 
 use std::io::Write as _;
 use std::path::Path;
 
 use anyhow::{Context as _, Result, bail, ensure};
 use openmoat_audit::Event;
-use openmoat_core::rule_id::{KERNEL_INTEGRITY, SESSION_TAINT, SESSION_WRITTEN_CODE};
-use openmoat_core::{Action, PathResolver as _, RuleGroup, Verdict};
+use openmoat_core::rule_id::KERNEL_INTEGRITY;
+use openmoat_core::{Action, PathResolver as _, RuleGroup};
 
 use crate::approvals::{self, Entry, GRANT_TTL_MS, Grants, Overlay};
 use crate::cli::AllowArgs;
@@ -17,13 +19,14 @@ use crate::exit::Code;
 use crate::home::Home;
 use crate::integrity::{self, HookPins};
 use crate::realpath::FsPathResolver;
+use crate::remote::held;
 use crate::render::{self, Deferred};
 use crate::report::{Mark, Style};
 
 mod expiry;
+mod review;
 
-/// How many recent events `--last` searches for the newest `review` it can approve.
-const LAST_ASK_SEARCH: usize = 200;
+pub(super) use review::{newest_review, reviewed};
 
 pub fn run(args: &AllowArgs) -> Result<Code> {
     let (home, checkpoint) = checked_home()?;
@@ -43,6 +46,11 @@ pub fn run(args: &AllowArgs) -> Result<Code> {
         return sync_sandboxes();
     }
     let (who, action) = match (&args.command, args.last) {
+        // A held call's id (the console's, the agent's message's): exactly
+        // that call, not the newest review.
+        (Some(id), false) if args.session.is_none() && held::is_call_id(id) => {
+            return review::by_id(&home, &checkpoint, args, id, out);
+        }
         (Some(command), false) => (
             Who {
                 host: args.host.map(|h| h.id().to_owned()),
@@ -53,63 +61,11 @@ pub fn run(args: &AllowArgs) -> Result<Code> {
                 command: command.trim().to_owned(),
             },
         ),
-        (None, true) => {
-            let event = newest_review(&home.open_audit()?)?
-                .context("no recent `review` for a shell command or a file in the audit log")?;
-            let action = reviewed(&event)?;
-            let last = format!(
-                "last review: {} on {} (session {}), {} ago, wanted to {}",
-                event.id,
-                event.host,
-                event.session_id,
-                crate::time::duration(crate::time::now_ms().saturating_sub(event.ts_ms)),
-                approvals::describe(&action)
-            );
-            render::line(&mut out, &last)?;
-            // A permanent rule is an allow, and code the session wrote needs review
-            // whatever allows the command (ADR-039): only a session grant answers it.
-            if args.always && event.rules.iter().any(|r| r == SESSION_WRITTEN_CODE) {
-                out.finish()?;
-                bail!(
-                    "it runs code this session wrote, which needs review whatever a rule allows; run \
-                     `openmoat allow --last` without --always to approve it for this session"
-                );
-            }
-            // The newest review of any agent session: say which one before approving
-            // it, so a person never approves a call they did not see.
-            let taint = !args.always && event.rules.iter().any(|r| r == SESSION_TAINT);
-            let answer = if taint {
-                writeln!(
-                    out,
-                    "  it needs review because the session read untrusted content earlier; `s` \
-                     approves every protected write of this session until it reads \
-                     untrusted content again"
-                )?;
-                super::edit::answer(&mut out, "Approve it? [y/s/N] ")?
-            } else {
-                super::edit::answer(&mut out, "Approve it? [y/N] ")?
-            };
-            let covers_taint = match answer.as_str() {
-                "y" | "yes" => false,
-                "s" if taint => true,
-                _ => {
-                    writeln!(out, "nothing approved")?;
-                    out.finish()?;
-                    return Ok(Code::Ok);
-                }
-            };
-            // The person read the lock's state before the question; what changed
-            // since is not what they approved over.
-            checkpoint.verify(&home, &[])?;
-            let who = Who::of(&event)?;
-            let approval = Approval {
-                always: args.always,
-                covers_taint,
-                for_ms: args.for_ms,
-            };
-            return approve(&home, &checkpoint, who, &action, approval, out);
-        }
-        _ => bail!("give a command, or --last to take the most recent review"),
+        (None, true) => return review::last(&home, &checkpoint, args, out),
+        _ => bail!(
+            "give a command, a held call's id (`openmoat allow 5be1c0`), or --last to take the \
+             most recent review"
+        ),
     };
     let approval = Approval {
         always: args.always,
@@ -528,41 +484,4 @@ fn warn_if_shadowed(home: &Home, id: &str, out: &mut Deferred) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// The action a review named, as a grant or rule approves it ([`approvals::approvable`]).
-pub(super) fn reviewed(event: &Event) -> Result<Action> {
-    let cwd = match event.cwd.as_deref() {
-        Some(cwd) => Some(path_string(&absolute(Path::new(cwd))?)),
-        None => None,
-    };
-    let home = path_string(&crate::home::user_home()?);
-    event
-        .action
-        .as_ref()
-        .and_then(|a| approvals::approvable(a, cwd.as_deref(), &home))
-        .with_context(|| {
-            format!(
-                "review {} names no file `openmoat allow` can approve (none, or a relative path \
-                 without a working directory); allow it with `openmoat policy edit` instead",
-                event.id
-            )
-        })
-}
-
-/// The most recent `review` for a shell command or a file: what `--last` takes.
-pub(super) fn newest_review(store: &openmoat_audit::Store) -> Result<Option<Event>> {
-    Ok(store.recent(LAST_ASK_SEARCH)?.into_iter().find(|e| {
-        e.verdict == Verdict::Review
-            && matches!(
-                e.action,
-                Some(
-                    Action::Shell { .. }
-                        | Action::FsRead { .. }
-                        | Action::FsWrite { .. }
-                        | Action::Patch { .. }
-                        | Action::ReadFiles { .. }
-                )
-            )
-    }))
 }
