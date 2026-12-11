@@ -19,17 +19,20 @@ mod store;
 pub mod testing;
 
 pub use checkpoint::{
-    Checkpoint, CheckpointCheck, CheckpointError, Frontier, ORIGIN_PREFIX, SigningKey, VerifierKey,
-    check_export,
+    Checkpoint, CheckpointCheck, CheckpointError, Cosignature, Frontier, MAX_COSIGNATURES,
+    MAX_PROOF, ORIGIN_PREFIX, SigningKey, VerifierKey, WitnessKey, add_checkpoint_request,
+    check_export, consistency_proof, cosignature_lines, cosignatures, root_of, verify_consistency,
+    with_cosignatures,
 };
 pub use key::{ChainKey, hmac_sha256};
 pub use query::{LEDGER_HOST, LEDGER_SESSION, SessionSummary, Summary, is_ledger};
 pub use redact::{KnownSecrets, MIN_SECRET_LEN, TOKEN_SHAPES, redact, redact_value, token_shape};
 pub use store::{
     AnchorCheck, BreakKind, Cached, ChainBreak, ChainHead, ChainReport, Event, EventId,
-    ExportBreak, ExportFilter, ExportFormat, ExportReport, ExportedEvent, Exposure, FileProvenance,
-    GENESIS, HeldForReview, MAX_INJECTED_PER_SESSION, MCP_FLOW_MAX_AGE_MS, MCP_FLOW_SESSION_ROWS,
-    MCP_TICKET_MAX_AGE_MS, NewEvent, NewInjected, NewProvenance, NewTicket, PhaseTimes,
-    ProvenanceKind, RAN_AFTER_REVIEW_TOOL, RecordedWrite, RuleSeen, SHOWN_PREFIX, SessionWrite,
-    StartedSession, Store, StoreError, Ticket, Written, verify_export, verify_export_keyed,
+    ExportBreak, ExportFilter, ExportFormat, ExportReport, ExportedEvent, Exposure, FileLabelKind,
+    FileLabels, FileProvenance, GENESIS, HeldForReview, MAX_INJECTED_PER_SESSION,
+    MAX_LABELLED_FILES, MCP_FLOW_MAX_AGE_MS, MCP_FLOW_SESSION_ROWS, MCP_TICKET_MAX_AGE_MS,
+    NewEvent, NewFileLabels, NewInjected, NewProvenance, NewTicket, PhaseTimes, ProvenanceKind,
+    RAN_AFTER_REVIEW_TOOL, RecordedWrite, RuleSeen, SHOWN_PREFIX, SessionWrite, StartedSession,
+    Store, StoreError, Ticket, Written, verify_export, verify_export_keyed,
 };

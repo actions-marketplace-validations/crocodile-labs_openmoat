@@ -68,7 +68,7 @@ impl Defaults {
 use serde::{Deserialize, Serialize};
 
 use crate::kind::Kind;
-use crate::pattern::{GlobPattern, ShellPattern};
+use crate::pattern::{Checked, GlobPattern, ShellPattern};
 use crate::secret::{self, Secret};
 use crate::staging::{self, StagingSettings};
 use crate::taint::{self, TaintSettings};
@@ -180,12 +180,17 @@ impl RuleGroup {
     /// # Errors
     /// [`PolicyError::Rule`] for the first pattern that does not parse.
     pub fn check_patterns(&self) -> Result<(), PolicyError> {
+        self.check_patterns_in(&mut Checked::default())
+    }
+
+    /// [`Self::check_patterns`], not building again what `checked` holds.
+    fn check_patterns_in(&self, checked: &mut Checked) -> Result<(), PolicyError> {
         for kind in Kind::ALL {
             for p in self.patterns(kind) {
                 let compiled = if kind == Kind::Shell {
-                    ShellPattern::compile(p).map(drop)
+                    ShellPattern::check(p, checked)
                 } else {
-                    GlobPattern::compile(p, false).map(drop)
+                    GlobPattern::check(p, checked)
                 };
                 compiled.map_err(|e| rule_err(&self.id, &e))?;
             }
@@ -326,6 +331,10 @@ pub struct Policy {
 }
 
 /// The `sandbox:` section (ADR-018, ADR-019).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent `true`/`false` key of the policy file the person writes"
+)]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SandboxSettings {
@@ -350,6 +359,13 @@ pub struct SandboxSettings {
     /// and other local processes cannot use the proxy. `moat run` ignores it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proxy_serve_without_credential: bool,
+    /// Let `moat proxy` decrypt HTTPS to the hosts of `tls: terminate`
+    /// secrets for Claude Code sessions it gave the proxy CA, and put the
+    /// value in there (ADR-141 §4). Off, only `moat run` does. Read from the
+    /// person's own policy alone: a repository policy or a pack has no
+    /// `sandbox:`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proxy_tls_sessions: bool,
     /// Days a package version must have been published before the package
     /// managers `moat run` starts install it (ADR-030); `0` turns this off,
     /// absent is 7 days ([`Policy::package_min_release_age_days`]).
@@ -392,8 +408,8 @@ pub struct SandboxSettings {
     /// alone: a repository policy or a pack has no `sandbox:`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub strict: bool,
-    /// The guest image and size of `openmoat run --vm`'s microVM tier
-    /// (ADR-128, a design: the tier does not boot yet). Read from the
+    /// The guest image and size of `openmoat run`'s VM boundary (ADR-128,
+    /// ADR-146; on macOS a preview, elsewhere not built). Read from the
     /// person's own policy alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vm: Option<crate::vm::VmSettings>,
@@ -543,6 +559,15 @@ impl Policy {
         self.sandbox.as_ref().and_then(|s| s.env)
     }
 
+    /// Whether `openmoat proxy` terminates TLS for `tls: terminate` secrets
+    /// for the Claude Code sessions it gave the proxy CA
+    /// (`sandbox.proxy_tls_sessions`, ADR-141 §4); off unless the person's
+    /// own policy says so.
+    #[must_use]
+    pub fn proxy_tls_sessions(&self) -> bool {
+        self.sandbox.as_ref().is_some_and(|s| s.proxy_tls_sessions)
+    }
+
     /// What `openmoat run` without a network namespace grants at the project's
     /// top (`sandbox.project_top`, ADR-090); [`ProjectTop::Protected`] unless
     /// the person's own policy says otherwise.
@@ -642,7 +667,9 @@ impl Policy {
     /// and every pattern's syntax ([`RuleGroup::check_patterns`]).
     pub fn lint(&self) -> Result<(), PolicyError> {
         self.lint_structure()?;
-        self.groups().try_for_each(RuleGroup::check_patterns)
+        let mut checked = Checked::default();
+        self.groups()
+            .try_for_each(|group| group.check_patterns_in(&mut checked))
     }
 
     /// [`Self::lint`] without parsing each pattern again, for a policy that

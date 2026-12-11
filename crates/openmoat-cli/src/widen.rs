@@ -1,7 +1,8 @@
 //! The never-widen check as the commands use it (ADR-111): the evaluation
 //! contexts and the bundled cases it decides both policies in, and the text
 //! a person reads. `openmoat policy diff --widen`, `policy upgrade`,
-//! `openmoat trust`, `policy install` and `policy check-diff` call it.
+//! `openmoat trust`, `policy install`, `policy check-diff`, `policy edit`
+//! and a re-pin over a changed policy (`doctor --accept`, `init`) call it.
 
 use std::io::Write;
 
@@ -67,17 +68,36 @@ pub fn compare(old: &Policy, new: &Policy, extra: &[Probe]) -> Result<Report> {
     widen::compare(old, new, &contexts(), &corpus).context("comparing the policies")
 }
 
+/// [`compare`] of two policy texts, `before` and `after`, over the bundled cases.
+pub fn between(before: &str, after: &str) -> Result<Report> {
+    let old = Policy::parse(before).context("reading the policy before the change")?;
+    let new = Policy::parse(after).context("reading the policy after the change")?;
+    compare(&old, &new, &[])
+}
+
+/// What the change from `before` to `after` widens, one line each (ADR-111);
+/// `None` when it only narrows. A policy either side that cannot be read or
+/// compared counts as a widening: a caller asks rather than guess.
+pub fn widenings(before: &str, after: &str) -> Option<Vec<String>> {
+    match between(before, after) {
+        Ok(report) if !report.widens() && !report.unchecked() => None,
+        Ok(report) => Some(ledger_lines(&report)),
+        Err(error) => Some(vec![format!("not compared: {error:#}")]),
+    }
+}
+
 /// The widenings and unranked settings of `report`, for a person: nothing
 /// when there are none.
 pub fn write_widenings(out: &mut impl Write, report: &Report, all: bool) -> Result<()> {
     let count = report.widenings.len();
     if count > 0 {
         let verb = if count == 1 { "moves" } else { "move" };
-        writeln!(
-            out,
+        let line = format!(
             "✖ {} {verb} toward allow:",
             crate::report::count(count, "case")
-        )?;
+        );
+        let style = crate::report::Style::detect();
+        writeln!(out, "{}", style.tint(crate::report::Mark::Broken, &line))?;
         let shown = if all { count } else { count.min(SHOWN) };
         for w in &report.widenings[..shown] {
             let rules = |r: &[String]| {

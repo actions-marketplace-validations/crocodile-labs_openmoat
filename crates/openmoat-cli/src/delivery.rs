@@ -20,6 +20,7 @@ mod flush;
 mod send;
 mod sign;
 mod state;
+mod to_cloud;
 
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -28,9 +29,9 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result};
 
-pub use config::{Config, Sink, load_pinned};
+pub use config::{CloudSink, Config, Sink, load_pinned, parse as config_parse, sink_yaml};
 pub use flush::{DELIVERY_HOST, SinkRun};
-pub use send::{Ready, Sent};
+pub use send::{Ready, Sent, UNAUTHORIZED, http_error};
 pub use state::State;
 
 use crate::home::{self, Home};

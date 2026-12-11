@@ -64,6 +64,21 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: Some("Codex hooks cannot prompt"),
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // The payload's `permission_mode` is `bypassPermissions` for the
+        // approval policy `never` (which `--dangerously-bypass-approvals-and-sandbox`
+        // also sets) and `default` for every other
+        // (`hook_permission_mode`, `core/src/hook_runtime.rs`). There Codex
+        // runs a deferred call unasked; a review is a deny everywhere.
+        unattended_modes: &["bypassPermissions"],
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "",
+            sources: &[
+                "https://learn.chatgpt.com/docs/hooks",
+                "https://github.com/openai/codex/blob/rust-v0.166.0/codex-rs/core/src/hook_runtime.rs",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing, cannot start or is killed \
@@ -142,6 +157,24 @@ pub(crate) static SPEC: HostSpec = HostSpec {
             call: "callId",
         }),
         auto_start: None,
+        // `[mcp_servers.<name>]` with a `url` is Streamable HTTP (Codex has
+        // no SSE), its token from `bearer_token_env_var` or its headers.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::StreamableHttp)],
+            kind_key: "type",
+            kinds: &[],
+            kind_required: false,
+            remote_keys: &[
+                "bearer_token_env_var",
+                "http_headers",
+                "env_http_headers",
+                "http_headers_helper",
+                "auth",
+                "oauth",
+            ],
+            stdio_kind: None,
+            source: "https://learn.chatgpt.com/docs/extend/mcp?surface=cli",
+        }),
     }),
     sandbox: Some(SandboxSpec {
         format: SandboxFormat::CodexProfile,
@@ -258,6 +291,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // (ADR-109).
     ledger: crate::Ledger {
         project_hook_files: &["hooks.json"],
+        // Plugins install into `plugins/cache/$MARKETPLACE_NAME/$PLUGIN_NAME/
+        // $VERSION/`, each with hooks (`hooks/hooks.json` or the manifest's
+        // `hooks`), MCP servers and skills' helper scripts (ADR-138).
+        code_dirs: &[crate::CodeDir::new(
+            &["plugins", "cache", crate::Activity::ANY, crate::Activity::ANY],
+            "plugin (hooks and MCP servers it starts)",
+            "https://developers.openai.com/plugins/build/plugins",
+        )],
         ..crate::Ledger::BASE
     },
     ..HostSpec::BASE

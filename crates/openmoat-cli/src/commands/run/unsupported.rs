@@ -61,8 +61,14 @@ pub fn listen_refused_here(_port: u16) -> Option<String> {
 /// `moat run` refuses here, so there is no wrapper.
 pub const TOOL_SHELL_GAP: Option<&str> = Some("`openmoat run` has no sandbox on this system");
 
+/// None: `moat run` refuses here before any lookup could matter.
+pub const LOOKUPS_GAP: Option<&str> = None;
+
 /// No sandbox here to start servers in.
 pub const MCP_SANDBOX_BY_DEFAULT: bool = false;
+
+/// No Isolated tier here.
+pub const ISOLATED_IS_VM: bool = false;
 
 /// None: `moat run` refuses here.
 pub fn restrictions(
@@ -82,6 +88,12 @@ pub fn agent_account(_state: &Path) -> crate::agent_account::RunAs {
 /// None: the proxy takes any free loopback port; only the Windows agent
 /// account's network filters fix a range (ADR-129).
 pub fn proxy_ports(_state: &Path) -> Option<[u16; 2]> {
+    None
+}
+
+/// None: the developer tools' shims that load the active developer
+/// directory are macOS's (ADR-147).
+pub fn developer_dir() -> Option<std::path::PathBuf> {
     None
 }
 
@@ -170,6 +182,10 @@ impl Confined {
     }
 
     pub fn agent_account(&self) -> crate::agent_account::RunAs {
+        match *self {}
+    }
+
+    pub fn vm_boundary(&self) -> Option<openmoat_core::boundary::VmBoundary> {
         match *self {}
     }
 

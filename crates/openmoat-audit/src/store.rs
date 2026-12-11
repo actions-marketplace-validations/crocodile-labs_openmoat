@@ -18,6 +18,7 @@ mod chain;
 mod checkpoint;
 mod export;
 mod export_verify;
+mod file_labels;
 mod injected_inputs;
 mod mcp_flow;
 mod mcp_tickets;
@@ -39,6 +40,7 @@ pub use export::{ExportFilter, ExportFormat, ExportedEvent};
 pub use export_verify::{
     AnchorCheck, ExportBreak, ExportReport, verify_export, verify_export_keyed,
 };
+pub use file_labels::{FileLabelKind, FileLabels, MAX_LABELLED_FILES, NewFileLabels};
 pub use injected_inputs::{MAX_PER_SESSION as MAX_INJECTED_PER_SESSION, NewInjected};
 pub use mcp_flow::{MAX_AGE_MS as MCP_FLOW_MAX_AGE_MS, MAX_SESSION_ROWS as MCP_FLOW_SESSION_ROWS};
 pub use mcp_tickets::{MAX_AGE_MS as MCP_TICKET_MAX_AGE_MS, NewTicket, Ticket};
@@ -126,6 +128,18 @@ pub enum StoreError {
     KeyStartChanged {
         /// Where the key says keyed events start after.
         after: EventId,
+    },
+    /// The newest event comes after the key's start and has no hash: the
+    /// chain was stripped from keyed events, and a new event would start a
+    /// fresh chain on top of them.
+    #[error(
+        "event {newest} of the audit log has no hash although it was written after the audit key \
+         was made: the chain was removed. Keep the file as evidence: move it aside and run \
+         `openmoat init` to start a new log"
+    )]
+    KeyedEventUnhashed {
+        /// The newest event in the log.
+        newest: EventId,
     },
 }
 
@@ -507,7 +521,7 @@ impl Store {
         // the chain. `BEGIN IMMEDIATE` takes the write lock up front (waiting up
         // to the busy timeout); dropping the transaction on error rolls back.
         let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
-        let (id, prev_hash) = chain::next_link(&tx)?;
+        let (id, prev_hash) = chain::next_link(&tx, key)?;
         // An event at or before where the key says keyed events start would
         // pass as older than the key: the log lost events since it was made.
         if id <= key.after().0 {

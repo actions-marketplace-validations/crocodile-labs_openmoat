@@ -89,9 +89,17 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         defer_is_review_on_no_prompt: false,
         unseen: Some(Unseen {
             env: &["HERMES_YOLO_MODE"],
+            env_values: &[],
             file: None,
-            config: settings::approves_unseen,
+            config: Some(settings::approves_unseen),
         }),
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "the in-session `/yolo` toggle and a `hermes -z` one-shot run, which \
+                        approve a review unseen",
+            sources: &["https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.0"],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when the hook cannot start, times out, exits non-zero \
@@ -158,6 +166,17 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::HermesNames,
         call_ids: None,
         auto_start: None,
+        // A `url` with `headers` is Streamable HTTP, `transport: sse` the
+        // older one. The file is YAML: `openmoat mcp wrap` names what to set.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::StreamableHttp)],
+            kind_key: "transport",
+            kinds: &[("sse", crate::contract::McpTransport::Sse)],
+            kind_required: false,
+            remote_keys: &["headers"],
+            stdio_kind: None,
+            source: "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp",
+        }),
     }),
     protect: protect::PROTECT,
     process: protect::PROCESS,
@@ -179,6 +198,18 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::Package(&plugin::SPEC),
+    // Each `plugins/<name>/` is in-process Python (`__init__.py`'s
+    // `register`), loaded once `plugins.enabled` names it; OpenMoat's own
+    // package installs as `plugins/openmoat` (ADR-138).
+    ledger: crate::Ledger {
+        code_dirs: &[crate::CodeDir::new(
+            &["plugins"],
+            "plugin (Python Hermes Agent loads into its process)",
+            "https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins",
+        )
+        .except(&["openmoat"])],
+        ..crate::Ledger::BASE
+    },
     ..HostSpec::BASE
 };
 

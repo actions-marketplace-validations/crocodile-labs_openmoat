@@ -16,37 +16,97 @@ and agents that keep their configuration somewhere other than the default.
 ## Install
 
 Release builds cover macOS (arm64, x64), Linux (x64, arm64; glibc and static musl)
-and Windows (x64). The installer URLs below always fetch the latest release; every
-release is listed on [Releases](https://github.com/crocodile-labs/openmoat/releases).
+and Windows (x64). The installers below fetch the latest release; every release is
+listed on [Releases](https://github.com/crocodile-labs/openmoat/releases).
+
+Run one line in your own terminal, not from inside an agent: `openmoat init` asks you
+before it changes each agent's files, and with no person at a terminal it changes none.
 
 ```bash
+# macOS and Linux: install, then offer to run `openmoat init`
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/install.sh | sh
+
 # Homebrew (macOS, Linux)
-brew install crocodile-labs/tap/openmoat
+brew install crocodile-labs/tap/openmoat && openmoat init
+```
 
-# macOS and Linux: installs openmoat into ~/.cargo/bin
+```powershell
+# Windows (PowerShell): install, then offer to run `openmoat init`
+irm https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/install.ps1 | iex
+```
+
+What the two install scripts do ([`scripts/install.sh`](../scripts/install.sh),
+[`scripts/install.ps1`](../scripts/install.ps1)):
+
+1. **Download and check.** Each script downloads the release archive for your system
+   (on Linux the static build, which runs on any distribution) and its `.sha256` file,
+   and checks the archive's SHA-256 with `sha256sum`, `shasum` or `openssl` (on Windows,
+   `Get-FileHash`). On a mismatch, or with no tool to check it, it stops and installs
+   nothing. That checksum comes from the same release as the archive, so it catches a
+   damaged download, not a release whose files were replaced. So when the GitHub CLI
+   (`gh`) is installed and signed in, the script also checks the archive's **build
+   attestation**: a signature, kept by GitHub outside the release's files, that says
+   which workflow built this exact file. It runs
+   `gh attestation verify <archive> --repo crocodile-labs/openmoat --signer-workflow crocodile-labs/openmoat/.github/workflows/release.yml --deny-self-hosted-runners`,
+   which passes only for a file OpenMoat's release workflow built on a GitHub-hosted
+   runner. If it fails, the script prints `gh`'s reason, stops and installs nothing.
+   Without `gh` (or when `gh` is not signed in, or too old to have `--signer-workflow`),
+   it says `Not checked: the build attestation` and prints the two commands to check it
+   by hand ([below](#what-each-install-path-verifies)).
+2. **Install.** `openmoat` and `moat` go into `~/.cargo/bin` (`$CARGO_HOME/bin` when
+   set). Nothing else is installed, and no administrator rights are needed.
+3. **PATH, only if you say yes.** When that folder is not on your PATH, the script asks
+   before it adds one `export PATH=…` line to your shell's startup file (`~/.zshrc`,
+   `~/.bash_profile` on macOS or `~/.bashrc` on Linux for bash, else `~/.profile`; on
+   Windows, your user PATH). Answer no,
+   or run it with no person at the terminal, and nothing is changed: it prints the one
+   line to run yourself.
+4. **`openmoat init`, only if you say yes.** It asks `Run openmoat init now? [Y/n]`.
+   `init` then asks again for each agent before it changes anything, and shows the diff
+   on `d` ([below](#set-up-with-openmoat-init)). With no person at the terminal (CI, a
+   container) nothing is asked and nothing runs; the script prints the command instead.
+
+Options: `sh -s -- --no-init` or `--no-modify-path` skip a question (on Windows,
+`$env:OPENMOAT_NO_INIT = "1"` and `$env:OPENMOAT_NO_MODIFY_PATH = "1"`), and
+`OPENMOAT_VERSION=0.30.0` installs that release instead of the script's own: the latest
+for the copy on `main`, its own release for a copy attached to a release
+([A pinned, verified install](#a-pinned-verified-install)).
+
+To install only an archive whose build attestation was verified, add
+`--require-attestation` (`sh -s -- --require-attestation`) or set
+`OPENMOAT_REQUIRE_ATTESTATION=1` (on Windows, `$env:OPENMOAT_REQUIRE_ATTESTATION = "1"`).
+Then a missing, signed-out or too old `gh` stops the script before it downloads
+anything, and a failed check stops it before it installs anything:
+
+```bash
+# gh installed and signed in first: https://cli.github.com, then gh auth login
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/crocodile-labs/openmoat/main/scripts/install.sh | sh -s -- --require-attestation
+```
+
+The two scripts are served from this repository's `main` branch, not from a release, and
+carry no attestation of their own. To read one before it runs, download it first
+(`curl -fsSLO <url>`), then run `sh install.sh` or `.\install.ps1`. For a script that
+never changes, with a checksum and an attestation, use a release's own copy
+([A pinned, verified install](#a-pinned-verified-install)).
+
+Other ways to install:
+
+```bash
+# The release's own installers, without the questions (they add ~/.cargo/bin to PATH;
+# on macOS the shell one skips its checksum check, which needs `sha256sum`)
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/crocodile-labs/openmoat/releases/latest/download/openmoat-installer.sh | sh
-
-# Windows (PowerShell)
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/crocodile-labs/openmoat/releases/latest/download/openmoat-installer.ps1 | iex"
 
-# From crates.io (Rust 1.99)
+# From crates.io (Rust 1.99; get it with https://rustup.rs)
 cargo install openmoat --locked
 ```
 
-Then run `openmoat init` ([below](#set-up-with-openmoat-init)).
+After any of these, run `openmoat init` ([below](#set-up-with-openmoat-init)).
 
-> [!NOTE]
-> **Windows.** On Windows, OpenMoat applies the policy through the agents' hooks. It
-> sets up no OS sandbox for Claude Code or Cursor (Codex's own sandbox settings are
-> written as on other systems), `openmoat run` starts a preview tier that refuses writes
-> outside the project and ends the agent's processes, and holds reads and the network too
-> once `openmoat agent-account setup` has run (a preview; [SANDBOX.md](SANDBOX.md#openmoat-run-on-windows-preview)), and `openmoat proxy` cannot
-> be installed as a service. `openmoat init` gives the state directory an access list of
-> your account and `SYSTEM` only (on an NTFS drive; it refuses a folder another account
-> owns), which keeps other accounts out but not the agent, which runs as you: the hook's
-> rules keep the agent out of it. The hook denies commands and
-> paths that cross into WSL (`wsl`, `\\wsl$`), where no Windows path rule reaches. For
-> full OS confinement, run the agent and `openmoat` inside WSL2 ([details below](#set-up-with-openmoat-init)).
+> [!WARNING]
+> **Windows is a preview:** no real agent has been tested there yet (#135), and name
+> lookups leave the machine even in the strongest `openmoat run`. Read
+> [Windows (preview)](#windows-preview) before you rely on it.
 
 > [!NOTE]
 > **The `moat` name.** The command is `openmoat`. Releases up to 0.7.0 called it
@@ -89,51 +149,141 @@ Each release carries `sha256.sum`, and every release file (archives, installers,
 
 ```bash
 gh release download --repo crocodile-labs/openmoat --pattern openmoat-installer.sh
-gh attestation verify openmoat-installer.sh --repo crocodile-labs/openmoat
+gh attestation verify openmoat-installer.sh --repo crocodile-labs/openmoat \
+  --signer-workflow crocodile-labs/openmoat/.github/workflows/release.yml --deny-self-hosted-runners
 ```
+
+`gh release download` without a tag fetches the latest release; name one
+(`gh release download v0.31.0 …`) for another. `--signer-workflow` requires that
+OpenMoat's release workflow, `release.yml`, signed the attestation, not another workflow
+in the repository, and `--deny-self-hosted-runners` that it ran on a runner GitHub hosts.
+Both match how releases are built: the workflow's `host` job attests every file with
+`actions/attest-build-provenance`, on `ubuntu-24.04`. `gh attestation verify` needs `gh`
+signed in (`gh auth login`), because it reads the attestations through GitHub's API.
+
+### A pinned, verified install
+
+For a fleet, or anywhere a script must be read and approved once and then stay the same:
+`releases/latest/download/install.sh` changes with every release, but each release, from
+0.33.0 on, attaches its own copy of `install.sh` and `install.ps1` that installs that
+release by default (`OPENMOAT_VERSION` still names another), with a `SHA256SUMS` file for
+the two. Every attached file has a build attestation, so check the script before it runs:
+
+```bash
+v=0.33.0
+curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/crocodile-labs/openmoat/releases/download/v$v/install.sh"
+curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/crocodile-labs/openmoat/releases/download/v$v/SHA256SUMS"
+sha256sum -c SHA256SUMS --ignore-missing       # macOS: shasum -a 256 -c SHA256SUMS --ignore-missing
+gh attestation verify install.sh --repo crocodile-labs/openmoat \
+  --signer-workflow crocodile-labs/openmoat/.github/workflows/release.yml --deny-self-hosted-runners
+sh install.sh --require-attestation            # installs v0.33.0 and checks its archive's attestation too
+```
+
+`sha256sum -c` shows that the script is the one the release lists; `gh attestation verify`
+shows that OpenMoat's release workflow built that exact file, which a replaced release
+file and its `SHA256SUMS` together cannot fake. Keep the script and its checksum with
+your other approved installers; the same command then installs the same release on
+every machine. On Windows, download `install.ps1` the same way, check it with
+`Get-FileHash install.ps1` against its line in `SHA256SUMS` and with `gh attestation
+verify`, then run `.\install.ps1`.
+
+The copy on `main` keeps installing the latest release, and the README's one-liner uses
+it.
+
+### What each install path verifies
+
+What each way of installing checks before `openmoat` runs on your machine, and whom you
+trust when you use it (the trust boundary). A **checksum** (SHA-256) proves that the bytes
+are the ones the checksum describes, so it guards only against what cannot also change
+the checksum. A **build attestation** is signed through Sigstore, using GitHub's identity
+for the workflow run, and kept by GitHub outside the release's files, so replacing a
+release's files does not replace it.
+
+| Install path | What it checks | Trust boundary |
+|---|---|---|
+| One-line installers (`scripts/install.sh`, `scripts/install.ps1`) with `gh` installed and signed in | The archive's SHA-256 against the release's `.sha256`, then its build attestation: signed by `crocodile-labs/openmoat/.github/workflows/release.yml` on a GitHub-hosted runner. Either failure stops the install. | The script itself, fetched from `main` over HTTPS and not attested; GitHub's attestation store and Sigstore; and whoever can run OpenMoat's release workflow (an attestation says which workflow built a file, not that its source is good). |
+| A release's own copy of the installers (`releases/download/vX.Y.Z/install.sh`, from 0.33.0), checked before it runs ([above](#a-pinned-verified-install)) | The script against the release's `SHA256SUMS` and its own build attestation, before it runs; then, as the one-line installers, the archive's SHA-256 and (with `gh`) its attestation. It installs its own release unless `OPENMOAT_VERSION` names another. | GitHub's attestation store and Sigstore, and whoever can run OpenMoat's release workflow; not the `main` branch, which can change. |
+| One-line installers without `gh` (or signed out, or too old) | The archive's SHA-256 against the release's `.sha256` only, and the script says so. With `--require-attestation` or `OPENMOAT_REQUIRE_ATTESTATION=1` it stops instead. | The script from `main`, and the release's files: anyone who can replace a release's archive and its `.sha256` together gets past the checksum. |
+| Homebrew (`brew install crocodile-labs/tap/openmoat`) | Homebrew checks the downloaded archive against the SHA-256 written in the formula, `Formula/openmoat.rb` in `crocodile-labs/homebrew-tap`, which the release workflow pushes after it builds the release. No attestation is checked. | The tap repository and the token that pushes to it, and the release workflow that writes the formula. |
+| `cargo install openmoat --locked` | Cargo checks each `.crate` it downloads against the checksum in the crates.io index, and `--locked` builds the dependency versions in the published `Cargo.lock`. The binary is built on your machine, so there is no release binary to attest. | crates.io and whoever can publish the `openmoat` crates: the release workflow's crates.io trusted publishing, behind the `release` environment's approval. Every dependency's own publishers too. |
+| npm | The `openmoat` command is not published on npm. The library `@openmoat/sdk` is, from the release workflow with `npm publish --provenance`: npm checks each package's integrity hash on install, and `npm audit signatures` checks the registry's signatures and the provenance attestation. | The npm registry, and the release workflow's npm trusted publishing. |
+| The release's own installers (`openmoat-installer.sh`, `openmoat-installer.ps1`) | Each installer file has a build attestation you can check with the `gh attestation verify` command above before you run it. Once running, the shell one checks the archive's SHA-256 only where `sha256sum` exists, so not on macOS. | As for a manual download, for the installer you checked; as for the one-line installers without `gh`, for the archive it then downloads. |
+| Manual download, then `gh attestation verify` (above) | Whatever you check: the build attestation with `--signer-workflow` and `--deny-self-hosted-runners`, and `sha256.sum` if you also compare it. | GitHub's attestation store and Sigstore, and whoever can run OpenMoat's release workflow. Not the release's file hosting alone. |
+| From a clone (`cargo install --locked --path crates/openmoat-cli`) | Git checks the objects it fetches; you build the code you can read. | The repository on GitHub and the commit you build. |
+
+### Windows (preview)
+
+OpenMoat applies the policy through the agents' hooks on Windows, as on other systems,
+but two things are missing today:
+
+- **No real agent has been tested on Windows yet** (#135). Every agent's hook on
+  Windows is marked preview in [PROTECTION.md](PROTECTION.md#summary): CI on Windows
+  runs OpenMoat with recorded agent payloads, and starts `cmd.exe` under `openmoat run`,
+  not a real Claude Code, Codex or other agent. For the same reason, `init`'s question
+  whether to start an agent under `openmoat run` always defaults to no on Windows.
+- **Name lookups leave the machine,** even in the strongest Windows run. Under `openmoat
+  run` as the agent account (below), Windows refuses every connection but the one to the
+  run's proxy, except DNS lookups: Windows' DNS Client service makes them under its own
+  account. So such a run scores 95/100 (`windows_dns` missing), and `sandbox.strict:
+  true` and `require.run: full-boundary` refuse it (ADR-135).
+
+What else differs on Windows:
+
+- **The agents' own sandboxes.** OpenMoat sets up no OS sandbox for Claude Code or
+  Cursor, whose sandboxes do not run on native Windows, so every call of theirs is
+  decided by the hook alone. Codex's own sandbox settings are written as on other
+  systems (a preview); in Codex's `unelevated` mode its sandbox does not enforce read
+  denies ([below](#set-up-with-openmoat-init)).
+- **`openmoat run`** starts a preview tier that refuses writes outside the project and
+  ends the agent's processes, but holds neither reads nor the network. After `openmoat
+  agent-account setup` (from an administrator terminal, once) it starts the agent as its
+  own account, and Windows also refuses the reads your policy denies in your profile and
+  the network, except the name lookups above
+  ([SANDBOX.md](SANDBOX.md#openmoat-run-on-windows-preview)).
+- **`openmoat proxy`** cannot be installed as a service yet (#272).
+- **The state directory.** `openmoat init` gives it an access list of your account and
+  `SYSTEM` only (on an NTFS drive; it refuses a folder another account owns). That keeps
+  other accounts out, but not the agent, which runs as you: the hook's rules keep the
+  agent out of it.
+- **WSL.** The hook denies commands and paths that cross into WSL (`wsl`, `\\wsl$`),
+  where no Windows path rule reaches. For full OS confinement, run the agent and
+  `openmoat` inside WSL2.
 
 ## Set up with `openmoat init`
 
 ```bash
-openmoat init      # policy, lock, audit log; asks before hooking each agent it finds
+openmoat init      # policy, lock, audit log; one question for every agent it finds
 openmoat status    # policy, lock, hooks and protection level per agent, recent decisions
 ```
 
-`openmoat init` writes `~/.moat/policy.yaml` (the default policy), pins it and the hook
-files in `~/.moat/policy.lock` and creates the audit log. Then it shows one line per
-agent whose configuration directory exists, with what it would add there, and asks once
-per agent. Answer `d` to see the full diff, then answer again. An agent whose files
-already have everything is not asked: a yes would change nothing. It ends with each
-agent's protection, the steps left to you (only the ones this run needs) and how to
-undo:
+`openmoat init` finds every agent whose configuration directory exists, names them and
+asks one question for all of them. Answer `d` to see the full diff of every file it would
+change, then answer again. `Y` (or Enter) writes `~/.moat/policy.yaml` (the default
+policy), pins it and the hook files in `~/.moat/policy.lock`, creates the audit log and
+sets up every agent named. `n` changes nothing, not even `~/.moat`, and says how to pick
+some of the agents with `--hosts`. An agent whose files already have everything is listed
+as `already set up ✔` and left out of the question: a yes would change nothing. It ends
+with a few lines: how many agents are protected, the steps left to you (only the ones this
+run needs), how to try it and how to undo:
 
 ```
-OpenMoat 0.15.0 · protecting the agents on this machine
+OpenMoat 0.32.0 · protecting the agents on this machine
 
-  Each file is backed up first · d shows the full diff · openmoat uninstall undoes it
-
-  Claude Code  ~/.claude    adds hook + sandbox settings  Protect? [Y/n/d] y
-  Codex        ~/.codex     adds hook + sandbox settings  Protect? [Y/n/d] y
-  OpenClaw     ~/.openclaw  already set up                ✔
+  OpenMoat found 3 agents: Claude Code, Codex, Cursor
+  Protect them? Each file is backed up first.  [Y/n/d] y
 
 ✔ 3 agents protected
+  Codex: open Codex and trust OpenMoat's hooks in /hooks; Codex runs a changed hook only then
+  Restart your agents (a new session reads the new settings)
 
-  Agent        Protection
-  Claude Code  ✔ hook + OS sandbox
-  Codex        ✔ hook + OS sandbox
-  OpenClaw     ✔ hook only
-
-Next steps
-  1. Codex: open Codex and trust OpenMoat's hooks in /hooks; Codex runs a changed hook only then
-  2. Restart your agents (a new session reads the new settings)
-  3. Try it: openmoat policy check "cat ~/.ssh/id_rsa"
-
-Backups saved · undo everything: openmoat uninstall · check any time: openmoat status · details: openmoat init --verbose
+Try it: openmoat policy check "cat ~/.ssh/id_rsa"
+Undo any time: openmoat uninstall
 ```
 
-`openmoat init --verbose` also prints, before each question, every file the agent would
-get (new or edited, lines added and removed, the top-level settings it sets), and after
-it each hook entry written, the backups and the files the lock pins.
+`openmoat init --verbose` also prints, before the question, what each agent would get
+and every file it would change (new or edited, lines added and removed, the top-level
+settings it sets), and after it each agent's protection, each hook entry written, the
+backups and the files the lock pins.
 
 Only the agents you accept get the hook and sandbox settings. `init` never overwrites an
 existing policy, never duplicates a hook and backs up a host file before editing it
@@ -162,18 +312,24 @@ out), and pins each tool's description, schemas and annotations
 `init` also pins every MCP server definition the agents load; the tool calls of a server
 that changes later, or of a new one, are refused until you run `openmoat mcp accept`.
 
-### Two choices `init` offers: decoy keys and sandboxed start
+### Decoy keys and sandboxed start (off unless you ask)
 
-After the agents, `openmoat init` at a terminal asks two more questions. Both default to
-no (Enter), `d` shows every file the yes would write, and `openmoat uninstall` takes them
-back. `--yes`, `--dry-run`, `--hooks-only`, `--format json` and a run without a terminal
-never ask and change nothing here (ADR-106).
+`openmoat init` does not ask about these two; both stay off until you turn them on by
+flag, at set-up or any time later (ADR-106, ADR-151). Typing the flag is your yes, so a
+script, an agent or a run without a terminal is refused, and `openmoat uninstall` takes
+back what they wrote. While they are off and could be used here, the `openmoat` home
+screen shows one tip line naming the flag; `openmoat tips --off` hides it.
+
+```bash
+openmoat init --decoys              # plant the decoy keys
+openmoat init --sandboxed-start     # shims for the hook-only agents `openmoat run` can start
+openmoat confine <agent-id>         # sandboxed start for one agent, later
+```
 
 ```
-  Decoy keys       plant 3 fake key file(s) (~/.aws/credentials.bak, ~/.git-credentials.bak, ~/.npmrc.bak) so that any attempt to read or send them is caught? No real file is touched  [y/N/d] y
 ✔ decoy keys       3 planted: ~/.aws/credentials.bak, ~/.git-credentials.bak, ~/.npmrc.bak; reading or sending one is denied (rule canary)
-  Sandboxed start  make typing gemini, opencode start it in `openmoat run`'s sandbox? It writes 2 shim(s) to ~/.moat/bin and 2 lines to ~/.zshrc  [y/N/d] y
-✔ sandboxed start  gemini, opencode: shims in ~/.moat/bin; ~/.zshrc puts it first on PATH (backup ~/.zshrc.moat-backup); open a new shell to use it
+  Gemini CLI       hook only 0/100 → openmoat run 100/100: typing `gemini` starts it confined; the real Gemini CLI passed OpenMoat's weekly run under `openmoat run` on Linux
+✔ sandboxed start  gemini: shims in ~/.moat/bin; ~/.zshrc puts it first on PATH (backup ~/.zshrc.moat-backup); open a new shell to use it
 ```
 
 - **Decoy keys.** Fake keys at names no program loads, beside the files a key hunter
@@ -185,17 +341,28 @@ never ask and change nothing here (ADR-106).
   writes or a request through `openmoat proxy`, is denied with rule `canary`, and
   `openmoat status`, `openmoat doctor` and `openmoat report` flag it. Which files are
   decoys is recorded in `~/.moat/canaries.json`, which agents may not read.
-- **Sandboxed start.** Offered where `openmoat run` works (macOS 13 and later, Linux) for
+- **Sandboxed start.** Available where `openmoat run` works (macOS 13 and later, Linux) for
   each hook-only agent it can start (Gemini CLI, OpenCode, Hermes Agent, …; the agents
   with an OS sandbox of their own already have one). It writes a shim per agent in
   `~/.moat/bin` that runs `openmoat run` around the real program, both by absolute path,
-  and, on the same yes, two lines at the end of your shell's start-up file (`~/.zshrc`;
+  and two lines at the end of your shell's start-up file (`~/.zshrc`;
   `~/.bash_profile` on macOS or `~/.bashrc` for bash) that put `~/.moat/bin` first on
   `PATH`, after backing the file up. For another shell it prints the line to add. Nothing
   changes how an agent starts until a new shell reads that line. `openmoat status` and
   `openmoat doctor` say whether typing each agent's command starts it sandboxed in the
   current shell. Outside a project `openmoat run` refuses to start, as always; the shim
-  names the real program if you need it there.
+  names the real program if you need it there. Each agent's line gives the protection
+  score it has and will have, and whether its real release passed OpenMoat's weekly run
+  under `openmoat run` on this system (ADR-136: goose and GitHub Copilot CLI on Linux and
+  macOS, and Gemini CLI on Linux, have passed it).
+
+### Strict mode from the start: `openmoat init --strict`
+
+`openmoat init --strict` writes the new policy with `sandbox.strict: true`: `openmoat run`
+then starts only with its whole protection score, and an agent whose hook fails open is
+refused outside `openmoat run` ([POLICY.md §9.7](POLICY.md#97-strict-mode-sandboxstrict)).
+It only narrows. It applies when `init` writes the policy; a policy you already have is
+kept as it is, and `init` says to set it with `openmoat policy edit`.
 
 Hooks run the `openmoat` you ran `openmoat init` with, by its stable path (ADR-016). After
 moving or reinstalling the binary somewhere else, run `openmoat init` again; `openmoat doctor`
@@ -246,13 +413,13 @@ calls or commands. See [Codex's host contract](../crates/openmoat-hosts/src/host
 
 | Agent | What is hooked | Hook file |
 |---|---|---|
-| Claude Code | `PreToolUse`: `Bash`, `Monitor`, `PowerShell` (never parsed: `unparseable`), `Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Glob`, `Grep`, `LSP`, `SendFile`, `Artifact` and `ArtifactData` (the local files they upload or save), `WebFetch` (as `fetch`), `WebSearch` (as `web.search`), `ReadMcpResourceTool` (a `file:` URI as a read, any other as its host), `EnterWorktree` (an existing worktree's `path` as a read; a new worktree, and `Skill`, are left to Claude Code), MCP tools, and in VS Code and JetBrains the editor's `getDiagnostics` (a read of the file it names) and `executeCode` (review). The same hook covers the VS Code extension and the JetBrains plugin; `openmoat init` reads the extension's bundled Claude Code for `onFailure` ([IDE.md](IDE.md)). `ConfigChange`: user, project and local settings. `SessionStart`: each session's credential for `openmoat proxy` (ADR-044). `PostToolUse` (since 0.16.0): what `Bash`, `WebFetch`, `WebSearch`, `ReadMcpResourceTool` and MCP tools returned, read for `injected-input` (ADR-057); it decides nothing itself | `~/.claude/settings.json` |
+| Claude Code | `PreToolUse`: `Bash`, `Monitor`, `PowerShell` (decided as the POSIX line it reads as when read in full, otherwise `unparseable`, ADR-144), `Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Glob`, `Grep`, `LSP`, `SendFile`, `Artifact` and `ArtifactData` (the local files they upload or save), `WebFetch` (as `fetch`), `WebSearch` (as `web.search`), `ReadMcpResourceTool` (a `file:` URI as a read, any other as its host), `EnterWorktree` (an existing worktree's `path` as a read; a new worktree, and `Skill`, are left to Claude Code), MCP tools, and in VS Code and JetBrains the editor's `getDiagnostics` (a read of the file it names) and `executeCode` (review). The same hook covers the VS Code extension and the JetBrains plugin; `openmoat init` reads the extension's bundled Claude Code for `onFailure` ([IDE.md](IDE.md)). `ConfigChange`: user, project and local settings. `SessionStart`: each session's credential for `openmoat proxy` (ADR-044). `PostToolUse` (since 0.16.0): what `Bash`, `WebFetch`, `WebSearch`, `ReadMcpResourceTool` and MCP tools returned, read for `injected-input` (ADR-057); it decides nothing itself | `~/.claude/settings.json` |
 | Codex | `PreToolUse`: shell commands, `apply_patch` (every file the patch names), MCP tools. Codex hooks cannot prompt (`PermissionRequest` runs only when Codex itself prompts), so a `review` blocks the call until you run `openmoat` or `openmoat allow --last`, for `apply_patch` too. Codex does not hook web search or hosted tools. Codex skips a new or changed user hook until you review and trust it in `/hooks` ([hooks docs](https://learn.chatgpt.com/docs/hooks)): after `openmoat init` (and after an upgrade that rewrites the entry), open `/hooks` in Codex and trust OpenMoat's (`openmoat init` and `openmoat doctor` remind you). `[features] hooks = false` in `config.toml` turns every hook off: `openmoat status` and `openmoat doctor` report Codex as not protected while yours sets it, and warn about a trusted project's `.codex/config.toml` or `.codex/hooks.json` that turns hooks off, adds hooks or starts programs | `~/.codex/hooks.json` |
 | Cursor | `beforeShellExecution`, `beforeMCPExecution`, `beforeReadFile`, `beforeTabFileRead` (Tab's reads: a secret is denied, any other file allowed), `preToolUse` (`Read`, `Write`, `Edit`, `MultiEdit`, `StrReplace`, `Delete`, `Grep`, `Glob`, `WebSearch`, `WebFetch`, and any other tool: one that names a path is checked against it, one that does not is decided as `tool.unknown`); installed with `failClosed`. Cursor prompts on its `ask` only for shell and MCP calls, so a `review` on `preToolUse` or `beforeReadFile` is sent as a deny until you run `openmoat` or `openmoat allow --last`. `openmoat init` also writes Cursor's own sandbox settings (`sandbox.json`) on macOS and Linux; Cursor still runs a command outside that sandbox when its Auto-review classifier approves it, in Run Everything mode, and in the CLI without `--sandbox enabled` ([SANDBOX.md](SANDBOX.md#cursors-sandbox)) | `~/.cursor/hooks.json`, `~/.cursor/sandbox.json` |
-| OpenClaw | Every tool, through OpenMoat's plugin and OpenClaw's `before_tool_call` hook: `exec` (PowerShell on Windows: `unparseable`), `read`, `write`, `edit`, `apply_patch`, `web_fetch`, `web_search`, `browser` `open`/`navigate`/`upload`, MCP tools (`<server>__<tool>`; each server in `mcp.servers` pinned), `gateway config.get`, `plugins` changes (as a write to `openclaw.json`), `cron` jobs added or updated (review, `runs-later`), `view_image` (a file read, or a fetch of one URL), `nodes` `invoke` (`unparseable`); `process` input is `unparseable`; any other tool is `tool.unknown`, checked for the paths, URLs and commands its arguments name. `exec`'s `workdir` is where the command runs, never the project. A `review` becomes OpenClaw's own approval request; a hook that throws or takes over 60 s blocks the call. `openclaw.json` is read as JSON5 and written back as plain JSON (values kept, formatting not); `openmoat init` refuses a file with comments, which that would drop: move them out of the file first. `OPENCLAW_HOME`, `OPENCLAW_STATE_DIR` and `OPENCLAW_CONFIG_PATH` are followed when `openmoat init` runs and recorded; run `init` again after changing them. An `$include` that may bring MCP servers holds back every OpenClaw MCP call. Restart the Gateway after `openmoat init` | `~/.openclaw/openclaw.json` (or `OPENCLAW_CONFIG_PATH`), `<state dir>/openmoat/openmoat.mjs` |
-| GitHub Copilot CLI | `preToolUse` for every tool, in a hook file of OpenMoat's own (Copilot loads every `*.json` in its hooks directory): `bash` (a command that leaves Copilot's shell, which later calls reuse, in a directory OpenMoat cannot know needs review), `write_bash` and `write_powershell` (input typed into a running shell: checked on its own and needs review), `powershell` (`unparseable`), `view`, `create`, `edit`, `str_replace_editor`, `apply_patch` (every file the patch names), `grep`, `glob`, `web_fetch` (as `fetch`), `web_search`; any other tool, MCP tools included, is checked by the paths and URLs its arguments name and by the shell commands under a command key. A `review` is Copilot's own prompt; in autopilot Copilot turns it into a deny. Copilot denies a call whose hook crashes or exits non-zero, but runs one whose hook times out; `openmoat init` sets `timeoutSec` to 600, far above the guard's own 30 s deadline. `disableAllHooks` in `~/.copilot/settings.json` or a repository's `.github/copilot/settings*.json` turns every hook off; agents are denied writing them, and `openmoat doctor` and `openmoat status` report Copilot as not protected while your `settings.json` sets it and warn about a repository that sets it or carries `.github/hooks/*.json`. The MCP servers in `~/.copilot/mcp-config.json` and a project's `.mcp.json` and `.github/mcp.json` are pinned; a call is traced to its server by the `<server>-` prefix of its tool name | `~/.copilot/hooks/openmoat.json` (or `$COPILOT_HOME/hooks/`) |
-| pi | Every tool, through OpenMoat's extension and pi's `tool_call` event, calls a `codemode` script makes included: `bash`, `powershell` (`unparseable`), `read`, `write`, `edit`, `grep`, `find`, `ls` (each `path` read as pi reads it: a leading `@` dropped, `~` the home), MCP tools (`mcp__<server>__<tool>`), `read_mcp_resource`; `codemode` and `tool_search` themselves touch nothing; any other tool (an extension's) is `tool.unknown`, checked for the paths, URLs and commands its input names, so one naming a secret is denied. A `review` is a pi dialog; in print and JSON mode, which have no screen, it blocks the call until you run `openmoat` or `openmoat allow --last`. pi has no approval step of its own, so a deferred call runs. An extension that throws, or a guard that takes over 45 s, blocks the call. pi loads every file in `extensions/` on start: restart pi after `openmoat init`. `pi --no-extensions`, or an `extensions` entry in pi's or a trusted project's settings that turns OpenMoat's extension off, leaves calls unchecked: `openmoat status` and `openmoat doctor` report such an entry (not the flag) and warn about a project's `.pi/settings.json` and `.pi/extensions/`. The MCP servers in `~/.pi/agent/mcp.json` and a project's `.pi/mcp.json` are pinned | `~/.pi/agent/extensions/openmoat.js` (OpenMoat's own file) |
-| Gemini CLI | `BeforeTool` for every tool (matcher `*`): `run_shell_command` (in its `dir_path`, which never decides the project; PowerShell on Windows: `unparseable`), `read_file`, `write_file`, `replace`, `list_directory`, `glob` and `grep_search` (the directory searched, and where a `glob` pattern or a `grep_search` `include_pattern` climbs to; without `dir_path` Gemini CLI searches every workspace directory, which the hook does not name, so the call needs review), `read_many_files` (each `include` up to its first wildcard; it reads every workspace directory, so it needs review), `web_fetch` (the one URL in its prompt, as `fetch`; a prompt with several is refused, so fetch each in its own call), `google_web_search` (as `web.search`), `read_mcp_resource` (a `file:` URI as a read), MCP tools (`mcp_<server>_<tool>`, named `mcp__<server>__<tool>`; each server in `mcpServers` pinned); its to-do, tracker, plan-mode, skill and subagent tools are not governed (a subagent's own tool calls are), and any other tool is `tool.unknown`, checked for the paths, URLs and commands its arguments name. A `review` is Gemini CLI's own confirmation, even in YOLO mode; an `allow` skips none of Gemini CLI's own confirmations. Gemini CLI has no fail-closed setting: a hook that times out (600 s), is killed by a signal or exits 1 lets the call run, while a missing `openmoat` (the shell exits 127) blocks it. In a folder Gemini CLI does not trust it runs no settings hooks and asks before every tool. `openmoat status` and `openmoat doctor` warn about a project's `.gemini/settings.json` that turns hooks off, adds hooks, sets a tool discovery command or starts MCP servers, and report Gemini CLI as not protected while your own `settings.json` turns OpenMoat's hook off (`hooksConfig.enabled: false`, or `openmoat` in `hooksConfig.disabled`). `openmoat init` refuses a `settings.json` with comments, which Gemini CLI allows: move them out first. When Gemini CLI saves its own `settings.json` for `/model`, `/theme`, a sign-in choice or a display toggle, `openmoat doctor` reports the change and calls are still checked ([POLICY.md](POLICY.md#8-the-policy-lock)); any other change to that file denies every call until you run `openmoat doctor --accept`. `GEMINI_CLI_HOME` moves the home directory `.gemini` is in | `~/.gemini/settings.json` |
+| OpenClaw | Every tool, through OpenMoat's plugin and OpenClaw's `before_tool_call` hook: `exec` (PowerShell on Windows: read by the PowerShell reader, ADR-144), `read`, `write`, `edit`, `apply_patch`, `web_fetch`, `web_search`, `browser` `open`/`navigate`/`upload`, MCP tools (`<server>__<tool>`; each server in `mcp.servers` pinned), `gateway config.get`, `plugins` changes (as a write to `openclaw.json`), `cron` jobs added or updated (review, `runs-later`), `view_image` (a file read, or a fetch of one URL), `nodes` `invoke` (`unparseable`); `process` input is `unparseable`; any other tool is `tool.unknown`, checked for the paths, URLs and commands its arguments name. `exec`'s `workdir` is where the command runs, never the project. A `review` becomes OpenClaw's own approval request; a hook that throws or takes over 60 s blocks the call. `openclaw.json` is read as JSON5 and written back as plain JSON (values kept, formatting not); `openmoat init` refuses a file with comments, which that would drop: move them out of the file first. `OPENCLAW_HOME`, `OPENCLAW_STATE_DIR` and `OPENCLAW_CONFIG_PATH` are followed when `openmoat init` runs and recorded; run `init` again after changing them. An `$include` that may bring MCP servers holds back every OpenClaw MCP call. Restart the Gateway after `openmoat init` | `~/.openclaw/openclaw.json` (or `OPENCLAW_CONFIG_PATH`), `<state dir>/openmoat/openmoat.mjs` |
+| GitHub Copilot CLI | `preToolUse` for every tool, in a hook file of OpenMoat's own (Copilot loads every `*.json` in its hooks directory): `bash` (a command that leaves Copilot's shell, which later calls reuse, in a directory OpenMoat cannot know needs review), `write_bash` and `write_powershell` (input typed into a running shell: checked on its own and needs review), `powershell` (read by the PowerShell reader, ADR-144), `view`, `create`, `edit`, `str_replace_editor`, `apply_patch` (every file the patch names), `grep`, `glob`, `web_fetch` (as `fetch`), `web_search`; any other tool, MCP tools included, is checked by the paths and URLs its arguments name and by the shell commands under a command key. A `review` is Copilot's own prompt; in autopilot Copilot turns it into a deny. Copilot denies a call whose hook crashes or exits non-zero, but runs one whose hook times out; `openmoat init` sets `timeoutSec` to 600, far above the guard's own 30 s deadline. `disableAllHooks` in `~/.copilot/settings.json` or a repository's `.github/copilot/settings*.json` turns every hook off; agents are denied writing them, and `openmoat doctor` and `openmoat status` report Copilot as not protected while your `settings.json` sets it and warn about a repository that sets it or carries `.github/hooks/*.json`. The MCP servers in `~/.copilot/mcp-config.json` and a project's `.mcp.json` and `.github/mcp.json` are pinned; a call is traced to its server by the `<server>-` prefix of its tool name | `~/.copilot/hooks/openmoat.json` (or `$COPILOT_HOME/hooks/`) |
+| pi | Every tool, through OpenMoat's extension and pi's `tool_call` event, calls a `codemode` script makes included: `bash`, `powershell` (read by the PowerShell reader, ADR-144), `read`, `write`, `edit`, `grep`, `find`, `ls` (each `path` read as pi reads it: a leading `@` dropped, `~` the home), MCP tools (`mcp__<server>__<tool>`), `read_mcp_resource`; `codemode` and `tool_search` themselves touch nothing; any other tool (an extension's) is `tool.unknown`, checked for the paths, URLs and commands its input names, so one naming a secret is denied. A `review` is a pi dialog; in print and JSON mode, which have no screen, it blocks the call until you run `openmoat` or `openmoat allow --last`. pi has no approval step of its own, so a deferred call runs. An extension that throws, or a guard that takes over 45 s, blocks the call. pi loads every file in `extensions/` on start: restart pi after `openmoat init`. `pi --no-extensions`, or an `extensions` entry in pi's or a trusted project's settings that turns OpenMoat's extension off, leaves calls unchecked: `openmoat status` and `openmoat doctor` report such an entry (not the flag) and warn about a project's `.pi/settings.json` and `.pi/extensions/`. The MCP servers in `~/.pi/agent/mcp.json` and a project's `.pi/mcp.json` are pinned | `~/.pi/agent/extensions/openmoat.js` (OpenMoat's own file) |
+| Gemini CLI | `BeforeTool` for every tool (matcher `*`): `run_shell_command` (in its `dir_path`, which never decides the project; PowerShell on Windows: read by the PowerShell reader, ADR-144), `read_file`, `write_file`, `replace`, `list_directory`, `glob` and `grep_search` (the directory searched, and where a `glob` pattern or a `grep_search` `include_pattern` climbs to; without `dir_path` Gemini CLI searches every workspace directory, which the hook does not name, so the call needs review), `read_many_files` (each `include` up to its first wildcard; it reads every workspace directory, so it needs review), `web_fetch` (the one URL in its prompt, as `fetch`; a prompt with several is refused, so fetch each in its own call), `google_web_search` (as `web.search`), `read_mcp_resource` (a `file:` URI as a read), MCP tools (`mcp_<server>_<tool>`, named `mcp__<server>__<tool>`; each server in `mcpServers` pinned); its to-do, tracker, plan-mode, skill and subagent tools are not governed (a subagent's own tool calls are), and any other tool is `tool.unknown`, checked for the paths, URLs and commands its arguments name. A `review` is Gemini CLI's own confirmation, even in YOLO mode; an `allow` skips none of Gemini CLI's own confirmations. Gemini CLI has no fail-closed setting: a hook that times out (600 s), is killed by a signal or exits 1 lets the call run, while a missing `openmoat` (the shell exits 127) blocks it. In a folder Gemini CLI does not trust it runs no settings hooks and asks before every tool. `openmoat status` and `openmoat doctor` warn about a project's `.gemini/settings.json` that turns hooks off, adds hooks, sets a tool discovery command or starts MCP servers, and report Gemini CLI as not protected while your own `settings.json` turns OpenMoat's hook off (`hooksConfig.enabled: false`, or `openmoat` in `hooksConfig.disabled`). `openmoat init` refuses a `settings.json` with comments, which Gemini CLI allows: move them out first. When Gemini CLI saves its own `settings.json` for `/model`, `/theme`, a sign-in choice or a display toggle, `openmoat doctor` reports the change and calls are still checked ([POLICY.md](POLICY.md#8-the-policy-lock)); any other change to that file denies every call until you run `openmoat doctor --accept`. `GEMINI_CLI_HOME` moves the home directory `.gemini` is in | `~/.gemini/settings.json` |
 | OpenCode | OpenCode 1 (`opencode-ai`, 1.3.4 and later) and OpenCode 2 (`@opencode/cli`), through one plugin of OpenMoat's (ADR-040) on OpenCode 1's `tool.execute.before` and OpenCode 2's `execute.before` hook; `openmoat status` and `openmoat doctor` name the one the `opencode` on your search path runs, and an upgrade from 1 to 2 needs no new `openmoat init`. Every tool, subagents' calls included: `bash` (OpenCode 1) and `shell` (OpenCode 2), in their `workdir`, which never decides the project (on Windows, where they may run Git Bash, PowerShell or `cmd`: `unparseable`), `read`, `write`, `edit`, `apply_patch` (1) and `patch` (2) (every file the patch names), `glob` and `grep` (the directory searched, and where a pattern climbs to), `lsp` (1), `webfetch` (as `fetch`), `websearch` (as `web.search`), `opencode_worktree_remove` (2, a write of the worktree), MCP tools (`<server>_<tool>`, named `mcp__<server>__<tool>` from the server names in OpenCode's configuration; each server under `mcp` or `mcp.servers` pinned), `read_mcp_resource`; `task` (1), `subagent` (2), `todowrite`, `skill`, `question` and Code Mode's `execute` are not governed (a subagent's and Code Mode's own calls are); any other tool (a plugin's or custom tool's) is checked for the paths, URLs and commands its arguments name. Paths are read as OpenCode opens them: a relative one in the project; OpenCode 2 expands a leading `~`, OpenCode 1 does not. On OpenCode 2 a `review` is OpenCode's own permission prompt (the action `openmoat`, with OpenMoat's reason; `--auto` approves it as it approves OpenCode's own); OpenCode 1 has no way for a plugin to prompt, so there a `review` blocks the call until you run `openmoat` or `openmoat allow --last`. A deferred call is left to OpenCode's own permission rules. A plugin that throws, or a guard that takes over 45 s, blocks the call; so does another plugin that changes a call after OpenMoat checked it. OpenCode loads every file in `plugins/` on start: restart OpenCode (on OpenCode 2, its background service: `opencode service restart`) after `openmoat init`. OpenCode 1's `--pure` and `OPENCODE_PURE=1`, OpenCode 2's `-openmoat` (or `-*`) in a configuration's `plugins` or a `policies` entry denying OpenMoat's plugin, or an error loading the plugin leaves calls unchecked: agents are denied starting OpenCode that way or writing your own configuration, writing a project's configuration needs review, `openmoat status` and `openmoat doctor` report OpenCode as not protected while your `opencode.json[c]` removes the plugin and warn about a project that does, about a project's `.opencode/plugins/` and what its `opencode.json` sets. OpenCode before 1.3.4 loads no plugin of this kind: `openmoat init` does not set it up, and `openmoat status` and `openmoat doctor` report it as not protected (told by `opencode --version`). `XDG_CONFIG_HOME` and `OPENCODE_CONFIG_DIR` are followed when `openmoat init` runs and recorded | `~/.config/opencode/plugins/openmoat.js` (OpenMoat's own file; in `OPENCODE_CONFIG_DIR` when that is set) |
 | Hermes Agent | `pre_tool_call` for every tool (no matcher), `fail_closed: true`, 60 s: `terminal` (in its `workdir`, which never decides the project; a command that leaves the session's shell where OpenMoat cannot know needs review), `read_file`, `write_file`, `patch` (every file a V4A patch names), `search_files` (the directory searched, and where a file-search `pattern` climbs to), `web_search` (as `web.search`), `web_extract` (one URL as `fetch`, several as an unknown tool), `browser_navigate` (as `net`), `execute_code` (`unparseable`; each tool the script calls fires the hook on its own), `process_manage` input to a running process and `cronjob_manage` changes (both need review), MCP tools (`mcp__<server>__<tool>`; each server in `mcp_servers` pinned); its to-do, clarify, session-search, skill-list, subagent and terminal-reading tools are not governed, and any other tool (`memory`, `skill_manage`, the other browser tools) is `tool.unknown`, checked for the paths, URLs and commands its arguments name. The payload's `cwd` is the Hermes process's, not the session's, so a file tool's relative path needs review. `openmoat init` also approves the hook's exact command in `shell-hooks-allowlist.json`, without which Hermes's gateway, cron and ACP sessions skip it; `openmoat status` and `openmoat doctor` report a hook it does not approve. It edits `config.yaml` as text, keeping your comments, and refuses a `hooks:` written on one line or a quoted key, printing the entry to add by hand. A `review` is Hermes's own approval prompt; where Hermes would approve it unseen (`HERMES_YOLO_MODE`, which `--yolo` sets, `approvals.mode: off`, or a cron, single-query or unattended mode set to `approve`) it is a deny you approve with `openmoat allow --last`; the in-session `/yolo` and `hermes -z` are not visible. A change to `config.yaml` other than `model`, `display`, `_config_version` or `mcp_servers` (pinned server by server), and any change to the allowlist, denies every call until you run `openmoat doctor --accept`. `HERMES_HOME` moves the home (default `~/.hermes`, `%LOCALAPPDATA%\hermes` on Windows); a profile (`~/.hermes/profiles/<name>`) is protected only when `openmoat init` runs with `HERMES_HOME` naming it | `~/.hermes/config.yaml` |
 | Cline CLI | OpenMoat's script `PreToolUse` for every tool (Cline has no matcher), which prints Cline's `cancel` itself when `openmoat` is missing or fails (Cline runs a call whose hook fails), 120 s (Cline's own): `run_commands` (every command shape Cline accepts; several are decided together, each in a subshell, and need review when one cannot be read alone; PowerShell on Windows is not read), `read_files`, `editor`, `apply_patch` (every file the patch names), `search_codebase` (the workspace), `fetch_web_content` (one URL as `fetch`, several as an unknown tool), MCP tools (`<server>__<tool>`, recorded as `mcp__<server>__<tool>`; each server in `data/settings/cline_mcp_settings.json` pinned); `ask_question` and `submit_and_exit` are not governed, and any other tool (`skills`, subagent and team tools, a plugin's) is `tool.unknown`, checked for the paths, URLs and commands its arguments name. Cline's hooks cannot prompt: a `review` is a deny, which ends Cline's run, that you approve with `openmoat allow --last`. `--yolo` runs no hooks; the Cline VS Code extension reads hooks only from `~/Documents/Cline/Hooks` and is not covered. `CLINE_DIR` moves `~/.cline`. `PostToolUse` (since 0.17.0, the same script): what each call returned, read for `injected-input` (ADR-057; ADR-063, proposed); it prints nothing and decides nothing itself | `~/.cline/hooks/PreToolUse`, `~/.cline/hooks/PostToolUse` |
@@ -491,7 +658,190 @@ Then, in a terminal of your own:
    diff, `--dry-run` only shows the changes, `--undo` puts the previous policy back
    ([USAGE.md](USAGE.md#after-upgrading-openmoat)). Once applied it updates the agents'
    sandboxes as `openmoat sandbox sync` does. `openmoat` alone offers the same at a
-   terminal.
+   terminal. A policy from before `unattended: review` was the default is offered it
+   here, under "New protections": in a mode in which the agent asks no one, a call
+   OpenMoat would leave to the agent is held, and where no prompt reaches you it is a deny
+   that says how to approve it (`openmoat allow --last`). Until you take it, `openmoat
+   doctor` warns that such calls run unasked ([POLICY.md
+   §5.4](POLICY.md#54-when-no-one-is-asked-unattended), ADR-134). A policy from before
+   `hooks.foreign: hold` was the default is offered it too: a hook, plugin, extension or
+   git program an agent loads that you have not accepted holds that agent's calls (a git
+   program: its commands) until you run `openmoat hooks accept`. Run `openmoat hooks
+   accept` once after the upgrade: it records what OpenMoat now also reads (your own git
+   configuration, the agents' plugin folders), so nothing you already had is held
+   ([POLICY.md §5.5](POLICY.md#55-other-hooks-the-agents-run-hooksforeign), ADR-138).
+
+### From 0.31.0 to 0.32.0
+
+What you will see, and what to run:
+
+- **Run `openmoat init` once, for Claude Code's new `SessionEnd` hook** (ADR-150). The hook
+  records when a Claude Code session ends, and from then on `openmoat proxy` refuses that
+  session's proxy credential (`407`) and closes its open connections, so a process the
+  session left running can no longer use the proxy as the session. It matters when the
+  standalone proxy serves Claude Code (`sandbox.proxy_port`). Until you run `openmoat
+  init`, `openmoat doctor` reports Claude Code's `hook entry … is out of date` and the
+  hooks keep working as before. `init` keeps your policy and backs up `settings.json`
+  before it changes OpenMoat's entry.
+- **`openmoat edit` is now `openmoat policy edit`,** beside `policy lint`, `policy diff` <!-- check-facts: ignore -->
+  and `policy upgrade`. The old name is gone, with no alias; the command works as before.
+  Change scripts or notes that call `openmoat edit`. <!-- check-facts: ignore -->
+- **`openmoat doctor --accept` now shows what changed** in a policy edited outside
+  `openmoat policy edit`: a diff against the policy as last accepted, then the
+  never-widen check. A change that only narrows asks `y/N`. A change that loosens the
+  policy (`unattended: review` changed to `defer`, a rule removed from `deny`) is listed
+  and is not re-pinned unless you run `openmoat doctor --accept --accept-widening`, which
+  still asks `y/N` and, with the gate on (`openmoat gate setup`), your code. `openmoat
+  init` over a changed policy does the same. The copy OpenMoat compares against,
+  `~/.moat/policy.accepted.yaml`, is written at each re-pin, so a policy pinned by 0.31.0
+  or earlier has none: the first time, OpenMoat says the previous version is unknown,
+  lists where your policy is looser than the default, and asks for `--accept-widening`
+  once ([USAGE.md](USAGE.md#change-the-policy)).
+- **Claude Code's `auto` mode is no longer held by `unattended: review`.** In `auto`,
+  Claude Code runs its own checker on every call and still puts OpenMoat's reviews to
+  you, so a call no rule names (`sleep 10`, a variable) is now left to Claude Code, as in
+  `default`. `bypassPermissions`, and `acceptEdits` for file edits and file commands, are
+  held as before. If you set `unattended: defer` after 0.31.0 only to stop those prompts
+  in `auto`, set it back to `review` with `openmoat policy edit`: that narrows the
+  policy, so it needs no `--accept-widening`, and `openmoat doctor` stops warning.
+- **Strict mode refuses agents whose hook fails open** (ADR-149). With `sandbox.strict:
+  true`, every call of an agent that runs a call unchecked when OpenMoat's hook crashes
+  or cannot start is denied outside `openmoat run` (`hook-fails-open`): the Cline CLI and
+  the Continue CLI, and Claude Code unless every copy found is 2.1.295 or later and
+  OpenMoat's entry carries `onFailure: "block"` (which `openmoat init` writes). `openmoat
+  doctor` names each such agent and its fix, and `doctor --verbose` lists every agent's
+  hook-failure state ([LIMITS.md](LIMITS.md)). Without strict mode nothing changes.
+- **The one-line installers check the build attestation** too. `scripts/install.sh` and
+  `scripts/install.ps1`, with `gh` installed and signed in, run `gh attestation verify`
+  on the release archive after its SHA-256, and install nothing when it fails. Without
+  `gh` they say only the SHA-256 was checked and print the commands to check the
+  attestation by hand; `--require-attestation` (`OPENMOAT_REQUIRE_ATTESTATION=1`) makes
+  them stop instead ([What each install path verifies](#what-each-install-path-verifies)).
+- **Some calls are decided more strictly:** a command inside `function f { … }` or after
+  `coproc`, an unquoted `*`, `?` or `[` that may expand to a protected name (`gh auth
+  tok*`), a `cd` into a glob, and `rm -rf ../*` or `cd ..; rm -rf *` reaching the home
+  directory are now denied where the plain command is; an `alias` definition, and a key
+  or `.env` file name after a `cd` to a directory OpenMoat cannot know (`cd "$X"; cat
+  id_rsa`), need review. Nothing to run.
+- **The audit chain check uses the audit key for its boundary:** a log whose hashes were
+  removed after the key's start, or whose schema version was set back while an audit key
+  exists, is now reported as broken by `openmoat doctor`, `audit checkpoint`, `audit
+  evidence`, `audit anchor` and `provenance`, and no new event is recorded on top of it.
+  A log from before the chain still verifies. Nothing to run.
+
+### From 0.30.0 to 0.31.0
+
+What you will see, and what to run:
+
+- **Update promptly: a shell lexing fix** closes a way to hide a command from the policy
+  (#915). Nothing to run beyond the upgrade itself.
+- **The audit log moves to schema version 14** (ADR-140): a `file_labels` table, which
+  holds the data labels a file carries from the session that wrote it. The new
+  `openmoat` adds it the first time it opens the log; nothing to run. An older
+  `openmoat` then refuses to open the log, and its hook denies every call. So update
+  every `openmoat` on the machine together ([Upgrading](#upgrading)), and restart a
+  running `openmoat proxy`, `openmoat approvals listen` and any agent with a wrapped MCP
+  server, so that no process of the older build is left. `openmoat doctor` names a hook
+  that still runs another binary.
+- **`openmoat policy upgrade` offers the new defaults**, under "New protections", with
+  no `--accept-widening`:
+  - `unattended: review` (ADR-134): in a mode in which the agent asks no one, a call
+    OpenMoat would leave to the agent is held, and where no prompt reaches you it is a
+    deny that says how to approve it (`openmoat allow --last`). OpenMoat now also reads
+    Codex's approval policy `never`, Qwen Code's `yolo`, `auto` and `auto_edit`, GitHub
+    Copilot CLI's `COPILOT_ALLOW_ALL` and goose's `GOOSE_MODE=auto`. `unattended:
+    defer` keeps the earlier behaviour, and `openmoat doctor` warns while it is set.
+  - `hooks.foreign: hold` (ADR-138): a hook, plugin, extension or git program an agent
+    loads that no person accepted holds that agent's calls (a git program: its commands)
+    until you run `openmoat hooks accept`. Run `openmoat hooks accept` once after the
+    upgrade: OpenMoat now also reads your own and the system's git configuration and the
+    agents' plugin and extension folders, and until that is recorded, `openmoat status`
+    says so. `hooks.foreign: warn` keeps the earlier behaviour.
+  - `data-egress` (preview, ADR-140): a send with a body or a publish after the session
+    read a secret, a private file or content someone else may have written needs review,
+    and `staging-egress` also holds a send with a body after the session read 25 files
+    or 2 folders outside the project.
+  - `agent-credentials` names Cursor's CLI login (`~/.cursor/auth.json`,
+    `~/.config/cursor/auth.json`), and `runs-later` names OpenClaw's npm and git plugin
+    folders.
+- **Remote MCP servers go behind OpenMoat's gateway** (preview, ADR-137): `openmoat init`
+  and `openmoat mcp wrap` now offer to put `openmoat mcp remote` in place of the remote
+  servers in the agents' files, with the same question, diff and backup as for local
+  servers; `openmoat mcp unwrap` puts an entry back. After wrapping, sign in with
+  `openmoat mcp login <server> --url <url>`, which now uses the server's OAuth sign-in in
+  your browser ([USAGE.md](USAGE.md#remote-mcp-servers)). A wrapped server whose URL
+  changes is held until you run `openmoat mcp accept`.
+- **A credential helper is handed only a minted value** (ADR-141): a `helper:` secret
+  read from an environment variable, a file, the keychain or a program still loads, but
+  `openmoat policy lint` warns about it and every helper that asks for it is refused
+  (`proxy-helper`). Give it `source: { mint: … }` instead.
+- **Lockfiles are checked before an install reads them** (`lockfile-install`, ADR-139):
+  `npm ci`, `pip install -r`, `cargo build` and their kind can now need review for a
+  look-alike name, or for an install script or an off-registry source added since the
+  last commit, and are denied for a hash changed since then; `check_diff.levels` sets each level.
+- **On Windows, `openmoat run` scores 95/100 at most** (ADR-135): name lookups still
+  leave the machine through Windows' DNS Client service. `sandbox.strict: true` and
+  `require.run: full-boundary` now refuse every Windows run; run without them, or run
+  the agent in WSL2 under Linux's tier.
+- **Some calls are decided differently** (ADR-144): a PowerShell line OpenMoat reads in
+  full is decided as its POSIX twin, so fewer of them ask you; inline Python and Node
+  code that runs a command through a literal call has that command decided; a command
+  built from decoded or escaped text, and a lookup of a name built from a command's
+  output, need review.
+- **New, all optional**: one-line installers, `scripts/install.sh` and
+  `scripts/install.ps1`, which check the release archive's SHA-256 ([Install](#install));
+  `sandbox.proxy_tls_sessions: true` (off unless set), with which the standalone
+  `openmoat proxy` puts a `tls: terminate` secret into HTTPS for Claude Code sessions
+  (ADR-141 §4); witnessed audit checkpoints, `openmoat audit checkpoint --witness <url>`
+  (ADR-142); `openmoat bench --calls` (ADR-145); and, on macOS, `openmoat run --vm` in a
+  Linux guest (preview, ADR-146, [SANDBOX.md](SANDBOX.md#the-vm-boundary)).
+
+### From 0.29.0 to 0.30.0
+
+What you will see, and what to run:
+
+- **Nothing to run beyond the upgrade itself**: update every `openmoat` on the machine
+  together ([Upgrading](#upgrading)), then run `openmoat doctor` in your own terminal. The
+  audit log stays at schema version 13, so an older `openmoat` beside the new one still
+  opens it.
+- **Home, project and moved directory names are matched literally** (#881): when a rule
+  names `~`, `${project}` or a moved agent directory, a name holding `*`, `?`, `[`, `]`,
+  `{`, `}` or `,` is now matched as written, not as a wildcard that could match other
+  directories, and a `\` in such a name is read as `/`, as in every path a rule is matched
+  against. A project whose path holds one of these characters now gets the rules that name
+  `${project}`, which before matched nothing for it, and such a home no longer stops the
+  policy from compiling ([POLICY.md §3.2](POLICY.md#32-path-host-and-name-globs)). A name
+  without these characters is matched as before.
+- **Decisions are faster, with the same answers**: the policy builds each pattern's
+  matcher only when a call first needs it (ADR-132). On one developer Mac, `openmoat
+  bench`'s ordinary work went from p50 77 ms, p95 123 ms and p99 193 ms on 0.29.0 to 41,
+  67 and 109 ms, and its `compile` phase from 36.9 to 8.7 ms. Your times depend on the
+  machine and its load.
+- **The default policy is unchanged**, so `openmoat policy upgrade` has nothing new to
+  offer.
+
+### From 0.28.0 to 0.29.0
+
+What you will see, and what to run:
+
+- **The audit log moves to schema version 13** (ADR-130): a `phases_us` column, which
+  holds how long each call spent in each of the guard's phases. The new `openmoat` adds
+  it the first time it opens the log; nothing to run. An older `openmoat` then refuses
+  to open the log ("schema version 13 is newer than this build supports"), and its hook denies every call. So update every
+  `openmoat` on the machine together (a Homebrew install beside a `cargo install`, say:
+  [Upgrading](#upgrading)), and restart a running `openmoat proxy`, `openmoat approvals
+  listen` and any agent with a wrapped MCP server, so that no process of the older build
+  is left. `openmoat doctor` names a hook that still runs another binary.
+- **Decisions are faster, with the same answers**: the guard builds only the globs and
+  redaction patterns a call needs. On one developer Mac, `openmoat bench`'s ordinary
+  work went from p50 102 ms, p95 192 ms and p99 260 ms on 0.28.0 to 87, 123 and 156 ms,
+  and reading the session's earlier calls from 22.7 to 10.9 ms. Your times depend on
+  the machine and its load.
+- **`openmoat audit stats` shows where the time goes**, phase by phase, for calls
+  recorded after the upgrade ([USAGE.md](USAGE.md#audit-stats-time-per-guard-phase)),
+  and `openmoat bench` prints each phase's p50 and p95.
+- **The default policy is unchanged**, so `openmoat policy upgrade` has nothing new to
+  offer.
 
 ### From 0.27.0 to 0.28.0
 
@@ -619,7 +969,7 @@ Read the [CHANGELOG](../CHANGELOG.md) entries since your version first; so far t
 kinds of change have happened:
 
 - **The audit log schema moves forward** (version 3 in 0.5.0, version 4 in 0.6.0,
-  version 5 in 0.11.0, version 7 in 0.12.0, version 8 in 0.14.0, version 10 in 0.16.0, version 11 in the release after 0.21.0). The
+  version 5 in 0.11.0, version 7 in 0.12.0, version 8 in 0.14.0, version 10 in 0.16.0, version 11 in the release after 0.21.0, version 13 in 0.29.0). The
   new `openmoat` updates the log when it first opens it; an older `openmoat` then refuses to
   open it (`schema too new`), and its hook denies every call. Going back to an older
   release is not supported.
@@ -840,7 +1190,7 @@ table is generated from each agent's `HostSpec` (`OPENMOAT_TEST_UPDATE_DOCS=1 ca
 <!-- generated:hosts-install -->
 | Agent | Directory | Moved by | Hook file | Entries `openmoat init` writes |
 |---|---|---|---|---|
-| Claude Code | `~/.claude` | `CLAUDE_CONFIG_DIR` | `settings.json` | `PreToolUse` (600 s), `ConfigChange` (60 s), `SessionStart` (60 s), `PostToolUse` (60 s) |
+| Claude Code | `~/.claude` | `CLAUDE_CONFIG_DIR` | `settings.json` | `PreToolUse` (600 s), `ConfigChange` (60 s), `SessionStart` (60 s), `PostToolUse` (60 s), `SessionEnd` (60 s) |
 | Codex | `~/.codex` | `CODEX_HOME` | `hooks.json` | `PreToolUse` (600 s), `PostToolUse` (60 s) |
 | Cursor | `~/.cursor` | `CURSOR_CONFIG_DIR` | `hooks.json` | `beforeShellExecution` (600 s), `beforeMCPExecution` (600 s), `beforeReadFile` (600 s), `preToolUse` (600 s), `beforeTabFileRead` (600 s) |
 | OpenClaw | `~/.openclaw` | `OPENCLAW_STATE_DIR` | `openclaw.json` | `before_tool_call` (60 s) |

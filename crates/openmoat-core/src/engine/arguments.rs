@@ -11,7 +11,7 @@ use super::{CompiledPolicy, EvalContext};
 use crate::action::{Action, AtomicAction};
 use crate::arguments::Arguments;
 use crate::injection::{InjectedLookup, Token, TokenKind};
-use crate::pattern::{GlobPattern, any_match};
+use crate::pattern::{Built, GlobPattern, any_match};
 use crate::policy::PolicyError;
 use crate::predicate::{Predicate, Test};
 use crate::realpath::PathResolver;
@@ -42,6 +42,7 @@ impl CompiledWhen {
     pub(super) fn compile(
         when: &[Predicate],
         ctx: &EvalContext,
+        built: &mut Built,
     ) -> Result<Option<Self>, PolicyError> {
         if when.is_empty() {
             return Ok(None);
@@ -50,7 +51,7 @@ impl CompiledWhen {
             .iter()
             .filter_map(|p| p.test().map(|t| (p, t)))
             .map(|(predicate, (test, negated, list))| {
-                let compile = |p: &str, ci: bool| GlobPattern::compile(p, ci);
+                let mut compile = |p: &str, ci: bool| GlobPattern::compile_in(p, ci, built);
                 let patterns = match test {
                     Test::Under => list
                         .iter()
@@ -102,9 +103,21 @@ impl CompiledPolicy<'_> {
     /// sent them (an MCP tool's), flattened by the caller; the action's own
     /// path, URL, command or query are added to them. `seen` answers
     /// `provenance: untrusted`. Merging keeps the strictest verdict, so this
-    /// never loosens a decision.
+    /// never loosens a decision; once a glob did not build, the `kernel-error`
+    /// deny (`engine/unbuilt.rs`).
     #[must_use]
     pub fn with_arguments(
+        &self,
+        decision: Decision,
+        action: &Action,
+        paths: &dyn PathResolver,
+        args: &Arguments,
+        seen: &dyn InjectedLookup,
+    ) -> Decision {
+        self.checked(self.argued(decision, action, paths, args, seen))
+    }
+
+    fn argued(
         &self,
         decision: Decision,
         action: &Action,
@@ -123,7 +136,7 @@ impl CompiledPolicy<'_> {
         if !conditional {
             return decision;
         }
-        let (atoms, _) = self.all_atoms(action, paths);
+        let (atoms, _, _) = self.all_atoms(action, paths);
         let mut all = derived(action);
         all.extend(args);
         let call = Call {

@@ -87,6 +87,15 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: None,
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // OpenClaw puts `requireApproval` to the person and blocks when no
+        // one can answer (`HOST.md`, "Reviews"), so a review never runs unseen.
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "the approval settings of OpenClaw's own tools: a call OpenMoat defers \
+                        runs as those settings say",
+            sources: &["https://docs.openclaw.ai/plugins/hooks/tool-policy"],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when OpenMoat's plugin throws or times out (OpenClaw's \
@@ -147,6 +156,30 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::OpenClawNames,
         call_ids: None,
         auto_start: None,
+        // A `url` is the older SSE transport unless `transport:
+        // streamable-http`; `headers`, `auth`, the TLS settings and timeouts
+        // are read for remote servers only.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::Sse)],
+            kind_key: "transport",
+            kinds: &[
+                ("streamable-http", crate::contract::McpTransport::StreamableHttp),
+                ("sse", crate::contract::McpTransport::Sse),
+            ],
+            kind_required: false,
+            remote_keys: &[
+                "headers",
+                "auth",
+                "sslVerify",
+                "clientCert",
+                "clientKey",
+                "connectionTimeoutMs",
+                "requestTimeoutMs",
+                "supportsParallelToolCalls",
+            ],
+            stdio_kind: None,
+            source: "https://docs.openclaw.ai/cli/mcp/transports",
+        }),
     }),
     protect: protect::PROTECT,
     process: protect::PROCESS,
@@ -203,6 +236,26 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,
     plugin: crate::contract::Plugin::Package(&plugin::SPEC),
+    // "npm packages install into per-plugin projects under
+    // `~/.openclaw/npm/projects/<encoded-package>`", "git packages clone
+    // under `~/.openclaw/git`", and the Gateway loads each installed
+    // plugin's entry point at start. OpenMoat's own standalone plugin is
+    // `openmoat/`, which the lock pins (ADR-138).
+    ledger: crate::Ledger {
+        code_dirs: &[
+            crate::CodeDir::new(
+                &["npm", "projects"],
+                "npm plugin (code the Gateway loads)",
+                "https://docs.openclaw.ai/plugins/dependency-resolution",
+            ),
+            crate::CodeDir::new(
+                &["git"],
+                "git plugin (code the Gateway loads)",
+                "https://docs.openclaw.ai/plugins/dependency-resolution",
+            ),
+        ],
+        ..crate::Ledger::BASE
+    },
     ..HostSpec::BASE
 };
 

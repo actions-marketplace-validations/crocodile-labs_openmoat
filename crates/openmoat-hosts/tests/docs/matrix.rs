@@ -196,19 +196,24 @@ fn command(spec: &HostSpec, os: Os) -> Option<String> {
         let _ = write!(line, " --listen {}", listen.default_port);
     }
     for write in writes {
-        let path = match write {
-            RunWrite::ConfigDir => format!("~/{}", spec.install.as_ref()?.dir_name),
-            RunWrite::Home(path) => format!("~/{path}"),
-            RunWrite::Cache(name) if os == Os::Mac => format!("~/Library/Caches/{name}"),
-            RunWrite::Cache(name) => format!("~/.cache/{name}"),
-        };
-        let _ = write!(line, " --write {path}");
+        let _ = write!(line, " --write {}", write_path(spec, *write, os)?);
     }
     let _ = write!(line, " -- {program}");
     for arg in args {
         let _ = write!(line, " {arg}");
     }
     Some(line)
+}
+
+/// `write` as the docs show it on `os`: where it is when no variable moves it.
+fn write_path(spec: &HostSpec, write: RunWrite, os: Os) -> Option<String> {
+    Some(match write {
+        RunWrite::ConfigDir => format!("~/{}", spec.install.as_ref()?.dir_name),
+        RunWrite::Home(path) => format!("~/{path}"),
+        RunWrite::Cache(name) if os == Os::Mac => format!("~/Library/Caches/{name}"),
+        RunWrite::Cache(name) => format!("~/.cache/{name}"),
+        RunWrite::Variable { otherwise, .. } => write_path(spec, *otherwise, os)?,
+    })
 }
 
 /// The tier `openmoat run` starts the agent in on `os`.
@@ -223,8 +228,10 @@ pub fn run(host: Host, os: Os, ev: &Evidence<'_>) -> Cell {
         Os::Windows => {
             "Write-restricted (ADR-115): writes held to the project and `--write` paths; reads \
              and the network not held by the OS. After `openmoat agent-account setup` (ADR-129, \
-             preview) the agent runs as its own account and the reads the policy denies are \
-             refused too; the network still not"
+             preview) the agent runs as its own account: the reads the policy denies in your \
+             profile are refused too, and its network filters refuse every connection but the \
+             one to the run's proxy, except name lookups, which leave through Windows' DNS \
+             Client service: 95/100, so `sandbox.strict: true` refuses the run (ADR-135)"
         }
     };
     let text = match command(spec, os) {
@@ -254,6 +261,12 @@ pub fn mcp(host: Host, os: Os, ev: &Evidence<'_>) -> Cell {
             }
         )
     };
+    if m.remote.is_some() && m.user_reader.syntax() != McpSyntax::Yaml {
+        text.push_str(
+            ", and its remote ones behind `openmoat mcp remote` (preview), which keeps their \
+             tokens from the agent",
+        );
+    }
     if !m.project_files.is_empty() {
         let files = code_list(m.project_files.iter().map(|(f, _)| (*f).to_owned()));
         let _ = write!(

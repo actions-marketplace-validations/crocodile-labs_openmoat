@@ -23,6 +23,7 @@ mod ledger;
 mod linux_sandbox;
 mod location;
 mod mcp;
+mod mcp_remote;
 mod plugin;
 mod protect;
 mod relaxed;
@@ -42,13 +43,13 @@ pub use convention::{AGENT_SKILLS, Convention, every_runs_later};
 pub use deadline::{DEADLINE_MARGIN_S, MIN_DEADLINE_S, deadline_for};
 pub use docs::{HostDocs, ToolRow};
 pub use heartbeat::{Activity, HEARTBEAT_FLAG, Heartbeat, Liveness, Sessions, Started};
-pub use hook_failure::{FailureOutcome, HookFailure, Unanswered};
+pub use hook_failure::{FailState, FailureOutcome, HookFailure, Unanswered};
 pub use hook_file::HookLayout;
 pub use hook_off::{
     HookOff, Managed, ManagedHooks, ManagedShape, ProjectFile, ProjectOff, SessionOverride,
 };
 pub use hook_trust::HookTrust;
-pub use ledger::{Ledger, PluginHooks};
+pub use ledger::{CodeDir, Ledger, PluginHooks};
 pub use linux_sandbox::{LinuxProgram, LinuxSandboxNeeds, UsernsProfileFix};
 pub use location::{Locate, Located, Location, XdgDir};
 pub use mcp::{
@@ -58,10 +59,11 @@ pub use mcp::{
 pub(crate) use mcp::{
     McpServersJson, Prefixed, SinglePrefixed, escape, server, servers_at, spelled,
 };
+pub use mcp_remote::{McpRemoteForm, McpTransport, RemoteEntry};
 pub use plugin::{Marketplace, Meta, Plugin, PluginFile, PluginSpec, StandAside};
 pub use protect::{Helper, Paths, ProcessSpec, Protect, RunsLater};
 pub use relaxed::{KeyShape, RelaxedCheck, RelaxedKey};
-pub use reviews::{Reviews, Unseen};
+pub use reviews::{Modes, Refusal, Reviews, Unseen};
 pub(crate) use reviews::{answer, decided};
 pub use run_facts::{RunFacts, RunListen, RunWrite};
 pub(crate) use settings::set;
@@ -69,8 +71,8 @@ pub use settings::{SettingsFile, SettingsReader};
 pub use system_settings::{SystemFile, SystemSettingsSpec};
 pub use tool_token::ToolToken;
 pub use weekly::{
-    Checked, ConfigFormat, Proves, Runner, Weekly, WeeklyInstall, WeeklyPayload, WeeklyRun,
-    WeeklyRuns,
+    Checked, ConfigFormat, ConfinedRunChecked, Proves, Runner, Weekly, WeeklyInstall,
+    WeeklyPayload, WeeklyRun, WeeklyRuns,
 };
 pub use windows_sandbox::{WindowsSandboxLevel, WindowsSandboxMode, WindowsSandboxReader};
 pub(crate) use workspace::Unchecked;
@@ -233,6 +235,19 @@ pub struct HostSpec {
     /// What `openmoat run` needs to start the host, for a host with no OS
     /// sandbox of its own (ADR-076).
     pub run: RunFacts,
+    /// Directories outside the project the host must read, never write, to
+    /// start under `openmoat run`: its configuration and the plugins that
+    /// hold OpenMoat's hook, which the Isolated tier's mounts otherwise hide
+    /// (ADR-147). `openmoat run` adds them to the session's read roots when
+    /// it starts this host; deny rules still win over them.
+    pub run_reads: &'static [RunWrite],
+    /// A prefix of variable names the host always keeps in its hooks'
+    /// environment, whatever its own redaction of that environment removes
+    /// (Gemini CLI keeps `GEMINI_CLI_…`). `openmoat run` then gives the hook
+    /// relay's variables under it too, and the guard reads them there when
+    /// the plain names are gone (ADR-147). `None` for a host that passes its
+    /// environment on.
+    pub relay_env_prefix: Option<&'static str>,
     /// The one loopback port the host serves under `openmoat run`, for a host
     /// that listens (OpenClaw's Gateway); `None` for every host that only
     /// connects out (ADR-108 §7).

@@ -16,7 +16,9 @@ mod vm;
 pub use score::{
     ProtectionScore, ScoreItem, WEIGHTS_LINUX, WEIGHTS_MACOS, WEIGHTS_WINDOWS, weights,
 };
-pub use vm::{WEIGHTS_VM, vm_score};
+pub use vm::{
+    CONTROL_VSOCK, GUARD_VSOCK, PROXY_VSOCK, VmBoundary, VmImageFile, VmShare, WEIGHTS_VM, vm_score,
+};
 
 /// The version of the record's JSON form.
 pub const VERSION: u32 = 1;
@@ -55,6 +57,10 @@ pub struct EffectiveBoundary {
     /// from records written before it was added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub score: Option<ProtectionScore>,
+    /// A run in a guest (ADR-146): what the VM had; its score is the VM
+    /// table's. Absent for every other run and from records written before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vm: Option<VmBoundary>,
 }
 
 /// What of the environment `openmoat run` was started from reaches the
@@ -129,6 +135,8 @@ pub enum Weaker {
     /// Name lookups go through the system's resolver, which resolves under
     /// its own account, so a lookup the agent asks for leaves the machine
     /// (Windows as the agent account with its network filters, ADR-129).
+    /// The score lacks what would hold them, and `sandbox.strict: true` and
+    /// `require.run: full-boundary` refuse the run (ADR-135).
     Dns,
 }
 
@@ -161,6 +169,9 @@ pub enum NetworkMode {
     /// connection and listen of its processes but one to loopback on the
     /// proxy's port range (Windows as the agent account, ADR-129).
     WfpAccount,
+    /// A guest with no network device: its one way out is a vsock port to
+    /// the proxy (macOS's VM boundary, ADR-146).
+    VmVsock,
 }
 
 /// The Landlock part of the record (Linux).
@@ -251,6 +262,12 @@ pub enum Mechanism {
     /// entries for the agent account (ADR-129). Only a run as that account
     /// has it; a write-restricted token does not restrict reads.
     WindowsReadDeny,
+    /// Windows: the agent's name lookups held to the proxy. Nothing holds
+    /// them yet (ADR-135): Windows' DNS Client service sends every lookup
+    /// under its own account, which no filter of the agent account matches,
+    /// so a lookup the agent asks for leaves the machine. Never available,
+    /// so a Windows run scores at most 95 and `sandbox.strict: true` refuses it.
+    WindowsDns,
     /// The microVM tier (ADR-128, not built): the agent runs on a kernel of
     /// its own under a VM monitor (KVM, Virtualization.framework).
     VmHypervisor,
@@ -286,6 +303,7 @@ impl Mechanism {
             Self::AgentAccount => "agent_account",
             Self::WfpNetwork => "wfp_network",
             Self::WindowsReadDeny => "windows_read_deny",
+            Self::WindowsDns => "windows_dns",
             Self::VmHypervisor => "vm_hypervisor",
             Self::VmProjectOnly => "vm_project_only",
             Self::VmProxyNetwork => "vm_proxy_network",
@@ -357,8 +375,10 @@ impl Restriction {
             | Mechanism::LandlockResolveUnix
             | Mechanism::LandlockUdp
             | Mechanism::Seatbelt => true,
-            // the microVM tier is not built: nothing reports it (ADR-128)
-            Mechanism::VmHypervisor
+            // the microVM tier is not built: nothing reports it (ADR-128);
+            // nothing holds Windows' name lookups yet (ADR-135)
+            Mechanism::WindowsDns
+            | Mechanism::VmHypervisor
             | Mechanism::VmProjectOnly
             | Mechanism::VmProxyNetwork
             | Mechanism::VmGuardRelay
@@ -428,6 +448,10 @@ pub struct LaunchCheck {
     /// agent started, and the proxy listens on their permitted range.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wfp_filters: Option<bool>,
+    /// macOS's VM boundary (ADR-146): milliseconds from the monitor's start
+    /// to the guest's launch report, set by the run on the host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vm_start_ms: Option<u64>,
     /// Why the launch was stopped, when it was.
     pub failure: Option<String>,
 }
@@ -529,6 +553,7 @@ impl EffectiveBoundary {
                         .map(|(filters, account)| filters && account),
                 ),
                 Mechanism::Seatbelt
+                | Mechanism::WindowsDns
                 | Mechanism::VmHypervisor
                 | Mechanism::VmProjectOnly
                 | Mechanism::VmProxyNetwork
@@ -546,7 +571,10 @@ impl EffectiveBoundary {
 
     /// Work out [`Self::score`] from the record as it stands.
     pub fn rescore(&mut self) {
-        self.score = Some(score::of(self));
+        self.score = Some(match &self.vm {
+            Some(vm) => vm::of(vm, self.launch.as_ref()),
+            None => score::of(self),
+        });
     }
 
     /// The restrictions the run asked for, the system has, and the launch

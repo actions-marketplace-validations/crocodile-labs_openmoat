@@ -1,0 +1,1246 @@
+/* @openmoat/console: what one console screen owns. Every shared part, the page frame,
+   toolbars, filters, tabs, menus, the palette and their variants, is in @openmoat/ui
+   ("Console controls"); this file holds only one screen's own layout, on @openmoat/ui's
+   tokens, with no colour written directly. */
+
+/* ---- the shell: the sidebar stays, the page scrolls ---- */
+.app-shell {
+  height: 100vh;
+}
+.app-body > .main {
+  overflow-y: auto;
+}
+.top-bar {
+  position: relative;
+}
+/* the host's banner: full width under the top bar, above the scrolling page */
+.shell-banner {
+  flex: none;
+  min-width: 0;
+}
+/* the sidebar stays as tall as the window while the page scrolls */
+.app-shell > .side-nav {
+  height: 100vh;
+}
+
+/* ---- the inbox's "Get set up" list: a numbered step per row ---- */
+.setup-list {
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+}
+.setup-list > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.setup-list > li:last-child {
+  border-bottom: 0;
+}
+.setup-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  color: var(--quiet);
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+.setup-list > li.done .setup-mark {
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--on-button);
+}
+
+/* ---- Live activity: the verdict counts that filter the stream ---- */
+.verdict-chip {
+  height: 30px;
+  border: 0;
+  cursor: pointer;
+}
+.verdict-chip[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* ---- DefinitionList's columns layout, for a host's own pages ---- */
+.kv-columns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.kv-columns dt {
+  font-size: var(--text-tiny);
+  color: var(--muted);
+}
+.kv-columns dd {
+  margin: 2px 0 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+/* ---- answering a held call where the relay is on (AnswerControls) ---- */
+.btn2.decline {
+  color: var(--deny);
+}
+.approval-confirm {
+  flex-wrap: wrap;
+}
+
+/* ---- the connect panel: the enrol command, then the first decisions ---- */
+.connect-page {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) 0;
+  background-image: radial-gradient(640px 380px at 50% 0%, var(--glow), transparent 70%);
+}
+.connect-card {
+  align-items: center;
+  gap: var(--space-4);
+  width: 840px;
+  max-width: 100%;
+  padding: 34px 48px 30px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+}
+.connect-card > .code {
+  width: 100%;
+}
+.connect-steps {
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.connect-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.connect-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  font-size: var(--text-xs);
+}
+.connect-step.done {
+  color: var(--accent);
+  font-weight: 600;
+}
+.connect-step.done .connect-mark {
+  border: 0;
+  background: var(--button);
+  color: var(--on-button);
+}
+.connect-step.current {
+  color: var(--ink);
+  font-weight: 700;
+}
+.connect-step.current .connect-mark {
+  border: 2px solid var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.connect-sep {
+  width: 32px;
+  height: 2px;
+  background: var(--line);
+}
+.connect-titles {
+  text-align: center;
+}
+.connect-title {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.connect-title:focus:not(:focus-visible) {
+  outline: none;
+}
+.connect-sub {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.connect-skel {
+  width: 100%;
+  height: 52px;
+}
+.connect-how {
+  width: 100%;
+  gap: 10px;
+}
+.connect-how-item {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.connect-wait {
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--strip);
+}
+
+/* ---- "… is connected", in the setup page's 720px column: a 24px tick 12px
+   before the 28/36 600 title, the 15/24 agents line 6px under it and 28px over the
+   "First decisions, live" card (a six-column table), then the 44px button and its hint
+   16px apart, 28px under the card. Two-class selectors, so the console's 8px default
+   for a .row inside .main does not replace these gaps. ---- */
+.connected {
+  max-width: 720px;
+  margin: 0 auto;
+}
+.connected .connected-steps {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-6);
+}
+.connected .connected-head {
+  gap: var(--space-3);
+  margin-bottom: 6px;
+}
+.connected .connected-tick {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+.connected .connected-title {
+  font-size: var(--h1-setup);
+  line-height: var(--lh-h1-setup);
+}
+.connected .connected-title:focus:not(:focus-visible) {
+  outline: none;
+}
+.connected .connected-sub {
+  margin-bottom: 28px;
+  font-size: var(--text-lead);
+  line-height: var(--lh-lead);
+}
+.connected .connected-live {
+  gap: 6px;
+  font-size: var(--text-meta);
+  color: var(--accent);
+}
+.connected .connected-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.connected .connected-next {
+  gap: var(--space-4);
+  margin-top: 28px;
+}
+.connected .connected-hint {
+  font-size: var(--text-sm);
+}
+
+/* ==================================================================================
+   The console's screens: the sidebar's groups, the inbox, analytics, sessions,
+   inventory, fleet health, approvals, MCP governance, prompt checks and the new rule.
+   ================================================================================== */
+
+/* ---- shared small parts ---- */
+.kbd-inline {
+  margin-left: 6px;
+  font-size: var(--text-tiny);
+  opacity: 0.75;
+}
+
+/* ---- answering a held call ---- */
+.answer {
+  gap: var(--space-2);
+}
+.answer-buttons {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- charts and meters ---- */
+.stack-chart {
+  position: relative;
+}
+.chart-toggle {
+  position: absolute;
+  top: -34px;
+  right: 0;
+}
+.chart-table {
+  width: 100%;
+}
+.bar-seg + .bar-seg {
+  border-radius: 0;
+}
+
+/* ---- a table row's menu button (Machines) ---- */
+.icon-btn.sm {
+  width: 24px;
+  height: 24px;
+}
+
+/* ---- MCP servers ---- */
+.mcp-card {
+  gap: var(--space-3);
+}
+.accept-note {
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* ---- the dimmed page behind a dialog (New rule, confirmations) ---- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+
+/* ==================================================================================
+   The page frame inside the shell. The content style itself (the 22/30
+   title, 14/22 body, 36px table heads and 44px rows, 20px pills, 32px buttons, the 2px
+   segmented control, 8px cards with no shadow) is @openmoat/ui's own, so a host's pages
+   outside this frame look the same.
+   ================================================================================== */
+.main .page {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  gap: var(--space-4);
+}
+.main .page.doc {
+  max-width: 720px;
+}
+.main .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the KPI strip: one card, cells side by side ---- */
+.kpis {
+  display: flex;
+  align-items: stretch;
+}
+.card.kpis {
+  padding: 0;
+  flex-direction: column;
+}
+/* 24px under the strip; the page's gap gives 16 of it */
+.page > .card.kpis {
+  margin-bottom: calc(var(--space-5) - var(--space-4));
+}
+.kpis-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 0;
+}
+.kpis-cells {
+  display: flex;
+  align-items: stretch;
+}
+.kpis-cell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 20px;
+}
+.kpis-cell + .kpis-cell {
+  border-left: 1px solid var(--line-soft);
+}
+.kpis-v {
+  font-size: var(--text-kpi-app);
+  line-height: var(--lh-kpi-app);
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.kpis-s {
+  color: var(--muted);
+}
+
+/* ---- a callout: an icon and a sentence on a tint ---- */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2);
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 22px;
+}
+.callout > svg {
+  flex: none;
+  margin-top: 3px;
+}
+.callout > div {
+  flex: 1;
+  min-width: 0;
+}
+.callout.info {
+  background: var(--info-bg);
+  border-color: var(--info-line);
+  color: var(--info);
+}
+/* an info callout's title (its bold first words) in the darker info ink */
+.callout.info b,
+.callout.info strong {
+  color: var(--info-ink);
+}
+.callout.review {
+  background: var(--review-bg);
+  border-color: var(--review-line);
+  color: var(--review-ink);
+}
+.callout.allow {
+  background: var(--allow-bg);
+  border-color: var(--allow-line);
+  color: var(--accent-strong);
+}
+.callout.deny {
+  background: var(--deny-bg);
+  border-color: var(--deny-line);
+  color: var(--deny-strong);
+}
+
+/* ---- the 32px icon square before a row, and the 40px one in a state ---- */
+.icon-tile {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--defer);
+}
+.icon-tile.lg {
+  width: 40px;
+  height: 40px;
+}
+.icon-tile.review {
+  background: var(--review-bg);
+  color: var(--review-ink);
+}
+.icon-tile.deny {
+  background: var(--deny-bg);
+  color: var(--deny);
+}
+.icon-tile.allow {
+  background: var(--allow-bg);
+  color: var(--accent);
+}
+
+/* ---- a card of rows ---- */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.rows > li:last-child {
+  border-bottom: 0;
+}
+.rows > li.stack {
+  display: block;
+}
+.rows > li.tall {
+  min-height: 64px;
+}
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.row-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.row-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trunc {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* a table's last column of row actions (a "…" menu, a button):
+   only as wide as what it holds, so it sits inside the card's right edge */
+.tbl th.row-act,
+.tbl td.row-act {
+  width: 1px;
+  padding-left: var(--space-2);
+  padding-right: var(--space-3);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* a machine, host, session or rule id in a table cell (Parts' Ident): one line, never
+   broken at a hyphen, cut with an ellipsis past 200px; its title holds the whole value */
+.ident {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* ---- an off control's reason (components/OffReason.tsx): the control stays
+   focusable, and this line says why while it is hovered or focused. It sits beside the
+   control, never inside it, so the control's 45% opacity does not dim it. ---- */
+.off-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.off-why {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: none;
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 400 var(--text-meta) / var(--lh-meta) var(--font);
+  white-space: normal;
+  text-align: left;
+  pointer-events: none;
+}
+.off-wrap:not(.off-group):hover > .off-why,
+.off-wrap:not(.off-group):focus-within > .off-why,
+.off-why.shown {
+  display: block;
+}
+/* a checkbox drawn as a lock (always on) is visually hidden: its row shows the focus */
+.check-row:has(> input.sr-only:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---- commands: inline to copy, and the light box (cmd_inline(), cmd()) ---- */
+.cmd-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+.cmd-inline code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 400 12px / 18px var(--mono);
+  white-space: nowrap;
+}
+.cmd-inline button {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+.cmd-inline button[data-done] {
+  color: var(--accent);
+}
+/* a command inside a sentence (Parts' CmdText): the sentence's size and colour in mono,
+   one unbreakable piece */
+code.cmd-text,
+.tbl code.cmd-text {
+  font-size: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+.cmd-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+/* a command is never wrapped inside a word or a flag: a long one scrolls sideways */
+.cmd-box pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 400 13px / 20px var(--mono);
+  color: var(--ink);
+  white-space: pre;
+  overflow-x: auto;
+}
+.cmd-box .p {
+  color: var(--faint);
+  user-select: none;
+}
+.cmd-box .cp-light {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 500 12px var(--font);
+  cursor: pointer;
+}
+
+/* ---- underlined page tabs (Overview · Protection …) ---- */
+.tabs-line {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs-line > a,
+.tabs-line > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font: 500 14px var(--font);
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+.tabs-line > [aria-current='page'],
+.tabs-line > [aria-selected='true'] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+/* ---- key and value grid ---- */
+.kvg {
+  display: grid;
+  grid-template-columns: var(--kv-key, 128px) minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+}
+.kvg > dt {
+  padding-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--faint);
+}
+.kvg > dd {
+  margin: 0;
+  min-width: 0;
+}
+
+/* ---- a page state in a card: loading, empty, no access, plan, error ---- */
+.pstate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 48px 24px;
+  text-align: center;
+}
+.pstate .st {
+  margin-top: 8px;
+}
+.pstate .sub {
+  max-width: 420px;
+}
+.pstate > .act {
+  margin-top: 8px;
+}
+/* "You don't have access" (st_noperm()): a little tighter, its line narrower */
+.pstate.compact {
+  padding: 36px 24px;
+}
+.pstate.compact .sub {
+  max-width: 380px;
+}
+.skel-rows > div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* ---- columns: a main column and a fixed side column ---- */
+.split {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+.split > .split-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.split > .split-side {
+  flex: none;
+  width: var(--side, 320px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.cards3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.cards4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.bar-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dot-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ---- the right-hand drawer over a page (finding, log entry) ---- */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 36;
+  width: min(460px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--surface);
+  box-shadow: -1px 0 0 var(--line), var(--shadow-raised);
+}
+.drawer-foot {
+  margin-top: auto;
+  display: flex;
+  gap: 8px;
+}
+.diff-box {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-2);
+  font: 400 12px / 20px var(--mono);
+}
+
+/* ---- a dialog over a dimmed page (mini_dialog(), dialog()) ---- */
+.dialog {
+  width: min(380px, 100%);
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-palette);
+}
+.dialog.wide {
+  width: min(640px, 100%);
+  padding: 24px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ---- small bars: a share of calls by verdict ---- */
+.vbar {
+  display: inline-flex;
+  width: 120px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--defer-bg);
+}
+.vbar > span {
+  min-width: 2px;
+}
+.vbar .a {
+  background: var(--accent-line);
+}
+.vbar .r {
+  background: var(--seg-review);
+}
+.vbar .d {
+  background: var(--seg-deny);
+}
+.timeline-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--review);
+}
+.timeline-dot.deny {
+  background: var(--deny);
+}
+
+/* ---- the local console's stopped page ---- */
+.stopped-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px;
+  background: var(--bg-2);
+}
+.stopped-card {
+  width: min(460px, 100%);
+  margin-top: 12px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+@media (max-width: 1100px) {
+  .split {
+    flex-direction: column;
+  }
+  .split > .split-side {
+    width: 100%;
+  }
+  .cards3,
+  .cards4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kpis-cells {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- the spacing steps (4/8/12/16/24), as classes: the console writes no inline
+   style. A row and a column space their items 8px apart. This is only
+   the default: `:where()` keeps it at one class's weight, as `.row` and `.col` are, so a
+   part's own spacing still applies (a page head's title and line 2px apart,
+   `.page-top > .col`; a held call's 12px line). It still beats @openmoat/ui's plain
+   `.row`/`.col` (12px) because console.css loads after components.css. ---- */
+.main :where(.row, .col) {
+  gap: 8px;
+}
+.main .g0 {
+  gap: 0;
+}
+.main .g2 {
+  gap: 2px;
+}
+.main .g4 {
+  gap: 4px;
+}
+.main .g6 {
+  gap: 6px;
+}
+.main .g10 {
+  gap: 10px;
+}
+.main .g12 {
+  gap: 12px;
+}
+.main .g14 {
+  gap: 14px;
+}
+.main .g16 {
+  gap: 16px;
+}
+.main .g20 {
+  gap: 20px;
+}
+.m0 {
+  margin: 0;
+}
+.mt2 {
+  margin-top: 2px;
+}
+.mt4 {
+  margin-top: 4px;
+}
+.mt6 {
+  margin-top: 6px;
+}
+.mt8 {
+  margin-top: 8px;
+}
+.mt10 {
+  margin-top: 10px;
+}
+.mt12 {
+  margin-top: 12px;
+}
+.mt14 {
+  margin-top: 14px;
+}
+.mt16 {
+  margin-top: 16px;
+}
+.mb8 {
+  margin-bottom: 8px;
+}
+p.note {
+  margin: 0;
+}
+p.note-8 {
+  margin: 8px 0 0;
+}
+p.note-10 {
+  margin: 10px 0 0;
+}
+p.sub-2 {
+  margin: 2px 0 10px;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.top {
+  align-items: flex-start;
+}
+.stretch {
+  align-items: stretch;
+}
+.big-num {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.panel-pad {
+  padding: 16px 20px;
+}
+.pad16 {
+  padding: 16px;
+}
+.pad12 {
+  padding: 12px;
+}
+.pad-row {
+  padding: 12px 16px;
+}
+.line-top {
+  border-top: 1px solid var(--line-soft);
+}
+.split.side-200 {
+  --side: 200px;
+}
+.split.side-340 {
+  --side: 340px;
+}
+.split.side-360 {
+  --side: 360px;
+}
+.split.side-400 {
+  --side: 400px;
+}
+.split.side-440 {
+  --side: 440px;
+}
+.split.side-half {
+  --side: 50%;
+}
+.contents {
+  display: contents;
+}
+.kvg.k80 {
+  --kv-key: 80px;
+}
+.kvg.k96 {
+  --kv-key: 96px;
+}
+.kvg.k110 {
+  --kv-key: 110px;
+}
+.kvg.k120 {
+  --kv-key: 120px;
+}
+.kvg.k170 {
+  --kv-key: 170px;
+}
+.skel.w1 {
+  width: 180px;
+}
+.skel.w2 {
+  width: 240px;
+}
+.skel.w3 {
+  width: 150px;
+}
+.skel.w4 {
+  width: 210px;
+}
+.skel.w5 {
+  width: 200px;
+}
+.skel.w6 {
+  width: 90px;
+}
+.skel-rows .skel {
+  height: 10px;
+}
+.title-lg {
+  font-size: 18px;
+  line-height: 26px;
+}
+.title-dialog {
+  font-size: var(--text-dialog-title);
+  line-height: var(--lh-dialog-title);
+}
+.title-sm {
+  font-size: 14px;
+}
+
+/* ---- pieces of single screens ---- */
+.approval-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+}
+.approval-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.approval-item:hover,
+.approval-item[aria-current='true'] {
+  background: var(--nav-hover);
+}
+.approval-side {
+  width: 220px;
+  padding: 14px 16px;
+}
+.answer-at-machine {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.answer-local {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+/* a quieter, smaller line in a table cell ("What happens next") */
+.sm-quiet {
+  font-size: var(--text-sm);
+  color: var(--quiet);
+}
+/* the inbox's held calls: one tight table inside the approvals row */
+.held-box {
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--strip);
+}
+.held-line {
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.held-line .review-text {
+  color: var(--review-ink);
+}
+.held-line:last-child {
+  border-bottom: 0;
+}
+.cmd-col {
+  width: 300px;
+  flex: none;
+}
+.list-line {
+  gap: 10px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.timeline-row {
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.timeline-when {
+  width: 76px;
+  flex: none;
+}
+.taint-row {
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+}
+.settings-section {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.settings-section:last-child {
+  border-bottom: 0;
+}
+.issue-count {
+  width: 28px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.fix-col {
+  flex-direction: column;
+  align-items: flex-end;
+}
+.rows > li.compact {
+  min-height: 40px;
+  padding: 0 16px;
+}
+.rows > li.mid {
+  min-height: 48px;
+  padding: 8px 16px;
+}
+.rows > li.issue {
+  min-height: 80px;
+}
+.share-label {
+  width: 44px;
+  text-align: right;
+}
+.day-label {
+  width: 52px;
+}
+.call-meta {
+  max-width: 360px;
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding-left: 18px;
+}
+.check-list {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+.view-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 14px var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.view-item:hover {
+  background: var(--nav-hover);
+}
+.view-item[aria-pressed='true'] {
+  background: var(--nav-selected);
+}
+.mcp-pending {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.plain-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pre-wrap {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.local-tile {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.th-plain {
+  font-weight: 400;
+}
+.vbar.share {
+  width: 100%;
+  height: 6px;
+}
+.stopped-why {
+  margin: 14px 0 0;
+}

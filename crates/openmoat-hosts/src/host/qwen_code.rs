@@ -76,6 +76,25 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: None,
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // The payload's `permission_mode` is the approval mode (hooks page):
+        // `yolo` approves every call and `auto` lets a classifier approve
+        // calls in place of the person; `auto_edit` approves the edit tools
+        // only, and asks before shell commands (approval-mode page). A hook's
+        // `ask` still pauses for the person in every one of them, YOLO
+        // included, so a review there is a prompt, not a deny; a headless
+        // run turns it into a deny itself.
+        unattended_modes: &["yolo", "auto"],
+        edit_modes: &["auto_edit"],
+        edit_mode_commands: &[],
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "",
+            sources: &[
+                "https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/",
+                "https://qwenlm.github.io/qwen-code-docs/en/users/features/approval-mode/",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing, cannot start or is killed \
@@ -151,6 +170,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &Prefixed,
         call_ids: None,
         auto_start: None,
+        // Gemini CLI's layout, which Qwen Code keeps: `httpUrl` is
+        // Streamable HTTP, `url` the older SSE transport.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[
+                ("httpUrl", crate::contract::McpTransport::StreamableHttp),
+                ("url", crate::contract::McpTransport::Sse),
+            ],
+            kind_key: "type",
+            kinds: &[],
+            kind_required: false,
+            remote_keys: &["headers", "authProviderType", "oauth"],
+            stdio_kind: None,
+            source: "https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/",
+        }),
     }),
     // A project's `.qwen/settings.json` is merged over the person's, and its
     // hooks run once the person approves them or trusts the folder.
@@ -201,6 +234,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // (ADR-109).
     ledger: crate::Ledger {
         project_hook_files: &["settings.json"],
+        // Qwen Code "looks for extensions in `<home>/.qwen/extensions`", each
+        // a folder whose `qwen-extension.json` names MCP servers started at
+        // startup and channel entry points it loads (ADR-138).
+        code_dirs: &[crate::CodeDir::new(
+            &["extensions"],
+            "extension (MCP servers and code it starts)",
+            "https://qwenlm.github.io/qwen-code-docs/en/users/extension/introduction/",
+        )],
         ..crate::Ledger::BASE
     },
     ..HostSpec::BASE

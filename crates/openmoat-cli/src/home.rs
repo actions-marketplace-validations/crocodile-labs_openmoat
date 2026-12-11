@@ -232,11 +232,18 @@ impl Home {
 
     /// Write the default policy unless one is already present. Returns `true` if written.
     pub fn ensure_policy(&self) -> Result<bool> {
+        self.ensure_policy_text(DEFAULT_POLICY)
+    }
+
+    /// [`Self::ensure_policy`] with `text` as the new policy (`init --strict`);
+    /// the base `openmoat policy upgrade` merges against stays the default, so
+    /// what `text` changes counts as the person's own.
+    pub fn ensure_policy_text(&self, text: &str) -> Result<bool> {
         let path = self.policy_path();
         if path.exists() {
             return Ok(false);
         }
-        write_private(&path, DEFAULT_POLICY.as_bytes())?;
+        write_private(&path, text.as_bytes())?;
         write_private(&self.policy_base_path(), DEFAULT_POLICY.as_bytes())?;
         Ok(true)
     }
@@ -262,7 +269,7 @@ impl Home {
     }
 
     /// Load and lint the policy file at `path` as if it were installed, with
-    /// `moat allow` rules merged in (`moat edit` checks its draft this way).
+    /// `moat allow` rules merged in (`openmoat policy edit` checks its draft this way).
     pub fn load_policy_at(&self, path: &Path) -> Result<Policy> {
         self.with_layers(context::load_policy(path)?, crate::team::Layer::Joined)
     }

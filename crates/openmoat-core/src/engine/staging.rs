@@ -11,13 +11,14 @@
 //! anything anywhere), `staged` (the send names a file the session packed
 //! from outside reads) or `collected` (the session read many files outside the
 //! project and the send carries a body). The default policy's
-//! `staging-egress` reviews the first two; `collected` stays recorded only.
+//! `staging-egress` reviews all three (`collected` since ADR-140, which
+//! leaves the system's own files out of its counts).
 
 use serde::{Deserialize, Serialize};
 
 use super::{CompiledPolicy, EvalContext, checked_atoms, egress};
 use crate::action::{Action, AtomicAction};
-use crate::pattern::{GlobPattern, any_match};
+use crate::pattern::{Built, GlobPattern, any_match};
 use crate::policy::{Policy, PolicyError};
 use crate::realpath::PathResolver;
 use crate::staging::StagingSettings;
@@ -109,11 +110,13 @@ fn keep(list: &mut Vec<String>, new: Vec<String>, cap: usize, newest: bool) {
 pub(super) fn compile_inside(
     policy: &Policy,
     ctx: &EvalContext,
+    built: &mut Built,
 ) -> Result<Vec<GlobPattern>, PolicyError> {
-    let homes: Vec<&str> = [Some(&ctx.home), ctx.real_home.as_ref()]
+    // Spelled as the roots are: glob text (`paths::glob_literal`).
+    let homes: Vec<String> = [Some(&ctx.home), ctx.real_home.as_ref()]
         .into_iter()
         .flatten()
-        .map(|h| h.trim_end_matches('/'))
+        .map(|h| crate::paths::glob_literal(h.trim_end_matches('/')))
         .collect();
     // A read root that holds the home directory (a home below `/tmp` in a test
     // sandbox or on a CI runner) would make no read in the home count.
@@ -136,7 +139,7 @@ pub(super) fn compile_inside(
         .chain(roots)
         .chain(crate::staging::ignored(policy).map(str::to_owned))
         .flat_map(|p| ctx.spellings(&p))
-        .map(|p| GlobPattern::compile(&p, ctx.case_insensitive_paths))
+        .map(|p| GlobPattern::compile_in(&p, ctx.case_insensitive_paths, built))
         .collect()
 }
 
@@ -215,9 +218,21 @@ impl CompiledPolicy<'_> {
     /// collects, when the session already collected any) reached a threshold of the policy's `staging:` section and the
     /// send carries a body, or the send names a staged file. Where a deny or
     /// review rule names the atom, its decision is merged (strictest wins);
-    /// otherwise a reason records it and the verdict stays as it was.
+    /// otherwise a reason records it and the verdict stays as it was. Once a
+    /// glob did not build, the `kernel-error` deny (`engine/unbuilt.rs`).
     #[must_use]
     pub fn with_staging(
+        &self,
+        decision: Decision,
+        action: &Action,
+        paths: &dyn PathResolver,
+        staging: &Staging,
+        is_dir: &dyn Fn(&str) -> bool,
+    ) -> Decision {
+        self.checked(self.staged_send(decision, action, paths, staging, is_dir))
+    }
+
+    fn staged_send(
         &self,
         decision: Decision,
         action: &Action,
@@ -241,10 +256,10 @@ impl CompiledPolicy<'_> {
             threshold > 0 && count >= usize::try_from(threshold).unwrap_or(usize::MAX)
         };
         let collected = reached(
-            state.reads.len(),
+            personal(&state.reads),
             StagingSettings::outside_reads_under(settings),
         ) || reached(
-            state.folders.len(),
+            personal(&state.folders),
             StagingSettings::outside_folders_under(settings),
         );
         let mut out = decision;
@@ -293,6 +308,19 @@ impl CompiledPolicy<'_> {
             ],
         };
         match self.matched_rules(&atom) {
+            // A stricter verdict already decides the call: the staging rule
+            // would only be demoted to the decision's context, which the audit
+            // log does not keep, so `openmoat report` would miss the send.
+            // Keep its detail among the reasons, as the recorded-only case does.
+            Some(hit)
+                if matches!(hit.verdict, Verdict::Deny | Verdict::Review)
+                    && hit.verdict < out.verdict =>
+            {
+                out.reasons.push(format!(
+                    "{detail}; {} holds it too, a stricter rule decides",
+                    hit.rules.join(", ")
+                ));
+            }
             Some(hit) if matches!(hit.verdict, Verdict::Deny | Verdict::Review) => {
                 let mut named = Decision::new(hit.verdict);
                 for rule in &hit.rules {
@@ -409,6 +437,47 @@ fn written(atoms: &[AtomicAction], packers: &[&[String]], ctx: &EvalContext) -> 
         }
     }
     out
+}
+
+/// Where the operating system and installed software keep their own files:
+/// the same on every machine of a system, so reading them collects nothing of
+/// a person's (ADR-140). Debugging reads them (`cat /etc/hosts`, `ls
+/// /usr/local/lib`); they do not count toward `collected`'s thresholds.
+const SYSTEM_ROOTS: &[&str] = &[
+    "/usr/",
+    "/etc/",
+    "/private/etc/",
+    "/bin/",
+    "/sbin/",
+    "/lib/",
+    "/lib64/",
+    "/opt/homebrew/",
+    "/System/",
+    "/Library/",
+    "/Applications/",
+    "/nix/store/",
+    "/snap/",
+    "/proc/",
+    "/sys/",
+    "/dev/",
+    "c:/windows/",
+    "c:/program files/",
+    "c:/program files (x86)/",
+];
+
+/// How many of `paths` count toward a threshold: those outside
+/// [`SYSTEM_ROOTS`].
+fn personal(paths: &[String]) -> usize {
+    paths
+        .iter()
+        .filter(|path| {
+            let lower = path.to_ascii_lowercase();
+            !SYSTEM_ROOTS.iter().any(|root| {
+                let root = root.to_ascii_lowercase();
+                lower.starts_with(&root) || lower == root.trim_end_matches('/')
+            })
+        })
+        .count()
 }
 
 /// The reason for one host: what was sent, what led there, and the counts.

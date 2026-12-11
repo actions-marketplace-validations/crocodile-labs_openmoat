@@ -7,7 +7,7 @@
 use anyhow::{Result, bail};
 use openmoat_core::boundary::{
     Downgrade, EffectiveBoundary, Landlock, LaunchCheck, Network, NetworkMode, Requested,
-    ToolToken, VERSION, Weaker,
+    ToolToken, VERSION, VmBoundary, Weaker,
 };
 use openmoat_core::rule_id::RUN_BOUNDARY;
 use openmoat_core::{EvalContext, ProjectTop, Verdict};
@@ -48,13 +48,15 @@ pub struct Plan<'a> {
     /// its network filters or without): its caller knows, from the state
     /// directory it holds.
     pub agent_account: RunAs,
+    /// A run in a guest (macOS's Isolated tier, ADR-146): what the VM has.
+    pub vm: Option<VmBoundary>,
 }
 
 /// Why a run as the agent account with its network filters is weaker than
-/// the full boundary (ADR-129 §2, "What it does not hold").
+/// the full boundary (ADR-129 §2, "What it does not hold"; ADR-135). The
+/// macOS profile allows no resolver, so lookups there fail (`run/bypass`).
 const DNS_WHY: &str = "name lookups go through Windows' DNS Client service, which resolves under \
-     its own account, so a lookup the agent asks for leaves the machine (as `mDNSResponder` \
-     does for the macOS profile)";
+     its own account, so a lookup the agent asks for leaves the machine";
 
 /// Why the network is restricted by port only, from the tier's `warning`:
 /// what this system lacks, where it says, or the warning itself.
@@ -114,6 +116,8 @@ pub fn plan(plan: Plan<'_>) -> EffectiveBoundary {
             });
             NetworkMode::WfpAccount
         }
+        // No network device in the guest: vsock to the proxy alone.
+        None if plan.vm.is_some() => NetworkMode::VmVsock,
         None => platform::NETWORK,
     };
     if plan.project_top_open {
@@ -156,6 +160,7 @@ pub fn plan(plan: Plan<'_>) -> EffectiveBoundary {
         launch: None,
         environment: None,
         score: None,
+        vm: plan.vm,
     };
     record.rescore();
     record
@@ -210,6 +215,10 @@ pub fn print_plan(
         // Only the Lightweight tier without a namespace reads the setting.
         project_top_open: port_only.is_some() && policy.project_top() == ProjectTop::Writable,
         agent_account,
+        vm: tier
+            .isolated()
+            .then(|| super::vm::planned(&policy, ctx, &roots))
+            .flatten(),
     });
     record.environment = Some(super::planned_environment(
         &policy,
@@ -222,9 +231,34 @@ pub fn print_plan(
         Format::Text => render::boundary::write(&mut std::io::stdout().lock(), &record)?,
     }
     // Printed first, so the person sees what is missing; then the same
-    // refusal a start would make.
+    // refusals a start would make.
+    refuse_lookups(strict, &record)?;
     refuse_incomplete(policy.sandbox_strict(), &record)?;
     Ok(Code::Ok)
+}
+
+/// What the platform says about name lookups that leave the machine, as a
+/// sentence after a refusal; empty where nothing more is to be said.
+fn lookups_gap() -> String {
+    platform::LOOKUPS_GAP.map_or_else(String::new, |gap| format!("\n{gap}"))
+}
+
+/// Under a policy's `require.run: full-boundary` (`strict`, which policy
+/// asks), refuse a run whose name lookups leave the machine (its `dns`
+/// downgrade, ADR-135): `hostname-data` exfiltration needs only a lookup, so
+/// a network held to the proxy but for them is not the full boundary.
+pub fn refuse_lookups(strict: Option<&str>, record: &EffectiveBoundary) -> Result<()> {
+    let leaves = record.downgrades.iter().find(|d| d.what == Weaker::Dns);
+    match (strict, leaves) {
+        (Some(asks), Some(dns)) => bail!(
+            "{asks} requires `openmoat run` to start with its full boundary \
+             (`require.run: full-boundary`), and this run's {}; it does not start, and no flag \
+             lowers this.{}",
+            dns.why,
+            lookups_gap()
+        ),
+        _ => Ok(()),
+    }
 }
 
 /// Under `sandbox.strict: true` (ADR-108), refuse a run whose protection
@@ -238,8 +272,9 @@ pub fn refuse_incomplete(strict: bool, record: &EffectiveBoundary) -> Result<()>
         Some(score) if score.complete() => Ok(()),
         Some(score) => bail!(
             "`sandbox.strict: true` in your policy: `openmoat run` starts only with every kernel \
-             feature of its protection score in force, and this run has {}; nothing starts",
-            score.line()
+             feature of its protection score in force, and this run has {}; nothing starts{}",
+            score.line(),
+            lookups_gap()
         ),
         None => bail!(
             "`sandbox.strict: true` in your policy: this run's protection score is unknown, so \
@@ -265,6 +300,11 @@ pub fn launched(
     (record, strict): (&mut EffectiveBoundary, bool),
     check: Option<LaunchCheck>,
 ) -> Result<()> {
+    // A guest's launch report is its start (ADR-146); none means it did not.
+    if let Some(vm) = &mut record.vm {
+        vm.started = Some(check.is_some());
+        vm.start_ms = check.as_ref().and_then(|c| c.vm_start_ms);
+    }
     if let Some(check) = check {
         record.launched(check);
     } else {

@@ -1,4 +1,4 @@
-//! `moat edit`: change the policy in the person's editor. The draft is linted
+//! `openmoat policy edit`: change the policy in the person's editor. The draft is linted
 //! and its diff shown, and nothing is written or re-pinned until the person agrees.
 
 use std::fs;
@@ -15,13 +15,16 @@ use crate::home::{Home, write_private};
 use crate::integrity::{self, HookPins};
 use crate::render::{DIFF_CONTEXT_LINES, Deferred};
 
+/// The command as a person types it, in refusals and in the gate's prompt.
+pub const COMMAND: &str = "openmoat policy edit";
+
 /// The editor when neither `VISUAL` nor `EDITOR` is set.
 const FALLBACK_EDITOR: &str = if cfg!(windows) { "notepad" } else { "vi" };
 
 pub fn run() -> Result<Code> {
-    crate::terminal::refuse_agent("openmoat edit")?;
+    crate::terminal::refuse_agent(COMMAND)?;
     if !crate::terminal::interactive() {
-        bail!("`openmoat edit` must be run by a person in a terminal, not from a hook or script");
+        bail!("`{COMMAND}` must be run by a person in a terminal, not from a hook or script");
     }
     let home = Home::locate()?;
     let path = home.policy_path();
@@ -74,7 +77,7 @@ fn edit(home: &Home, draft: &Path, before: &str) -> Result<Code> {
             writeln!(out, "the policy was not changed")?;
             break;
         }
-        apply(home, "openmoat edit", before, &after, &mut out)?;
+        apply(home, COMMAND, before, &after, &mut out)?;
         break;
     }
     out.finish()?;
@@ -93,7 +96,7 @@ pub(super) fn apply(
 ) -> Result<()> {
     // A pinned file changed while the editor was open would be accepted unseen.
     integrity::refuse_drift(home, "apply the edit")?;
-    let widened = widenings(before, after);
+    let widened = crate::widen::widenings(before, after);
     let pass = match &widened {
         Some(_) => Some(crate::gate::pass(home, command)?),
         None => None,
@@ -115,21 +118,6 @@ pub(super) fn apply(
         backup.display()
     )?;
     Ok(())
-}
-
-/// What the change from `before` to `after` widens, one line each (ADR-111);
-/// `None` when it only narrows. A policy either side that cannot be read or
-/// compared counts as a widening: the gate asks rather than guess.
-fn widenings(before: &str, after: &str) -> Option<Vec<String>> {
-    let compared = openmoat_core::Policy::parse(before)
-        .and_then(|old| Ok((old, openmoat_core::Policy::parse(after)?)))
-        .map_err(anyhow::Error::from)
-        .and_then(|(old, new)| crate::widen::compare(&old, &new, &[]));
-    match compared {
-        Ok(report) if !report.widens() && !report.unchecked() => None,
-        Ok(report) => Some(crate::widen::ledger_lines(&report)),
-        Err(error) => Some(vec![format!("not compared: {error:#}")]),
-    }
 }
 
 /// Run `$VISUAL`, `$EDITOR` or the fallback on `draft` and wait for it. The

@@ -1,0 +1,78 @@
+// @openmoat/console: OpenMoat's console, for the local console of `openmoat serve` and
+// for OpenMoat Cloud. Load `@openmoat/ui` and `@openmoat/console/console.css` once on the
+// page, then render <ConsoleApp> inside your React Router.
+
+import './console.css';
+
+export { ConsoleApp } from './ConsoleApp';
+export type { ConsoleAppProps, ExtraRoute } from './ConsoleApp';
+export { ConsoleShell } from './shell/ConsoleShell';
+export type {
+  ConsoleShellProps,
+  ConsoleUser,
+  NavBadge,
+  ShellElevation,
+  ShellLinks,
+  ShellPermission,
+  ThemeChoice,
+  Workspace,
+  WorkspaceLive,
+  WorkspaceMarkTone,
+} from './shell/ConsoleShell';
+export { WorkspaceMark } from './shell/WorkspaceMenu';
+export { useWorkspaceMenu } from './shell/menuControl';
+export type { WorkspaceMenuControl } from './shell/menuControl';
+export { NAV, PAGES, PLANS, entryById, navFor, planRank } from './shell/nav';
+export type { ExtraNavItem, NavAvailability, NavEntry, NavOptions, NavSection, NavSectionId, PlanName } from './shell/nav';
+export { BRAND_TOKENS, BrandLogo, defaultBrand, resolveBrand } from './brand';
+export type { BrandColor, BrandLink, BrandLogoImage, ConsoleBrand, ResolvedBrand } from './brand';
+export { externalHref, sameOriginHref } from './lib/href';
+
+export { CONSOLE_ERROR_KINDS, ConsoleDataError, conflictOf, errorKind } from './data/ConsoleData';
+export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions, EditOptions, RequestOptions, StreamStatus, Unsubscribe } from './data/ConsoleData';
+export type * from './data/types';
+export { createSampleData, SAMPLE_START } from './data/sample/createSampleData';
+export type { SampleData, SampleOptions, SampleScenario } from './data/sample/createSampleData';
+export { createLocalData, filterParams, kindOfStatus, protectionOf } from './data/local/createLocalData';
+export type { LocalDataOptions } from './data/local/createLocalData';
+export { readToken } from './data/local/token';
+export type { TokenPage } from './data/local/token';
+export { CacheScopeContext, ConsoleDataContext, consoleKeys } from './data/hooks';
+export type { CacheScope, ConsoleKeys, ConsoleMutation } from './data/hooks';
+
+export { CLOUD_CAPABILITIES, CLOUD_ONLY, LOCAL_CAPABILITIES, ConsoleConfigContext, capabilitiesFor, hostHref, hostTemplateHref } from './lib/config';
+export type { ConsoleAction, ConsoleCapabilities, ConsoleConfig, ConsoleMode } from './lib/config';
+
+// The screens themselves are in '@openmoat/console/screens', so this entry keeps each
+// one in its own lazily loaded chunk.
+
+// The building blocks, for a host's own pages inside the shell.
+export { Banner } from './components/Banner';
+export { Button } from './components/Button';
+export type { ButtonProps, ButtonVariant } from './components/Button';
+export { Card } from './components/Card';
+export { CommandBox } from './components/CommandBox';
+export { CommandPalette } from './components/CommandPalette';
+export type { CommandPaletteProps, PaletteGroup, PaletteItem } from './components/CommandPalette';
+export { DataTable } from './components/DataTable';
+export type { Column, DataTableProps } from './components/DataTable';
+export { DefinitionList } from './components/DefinitionList';
+export { SearchBox } from './components/Filters';
+export { VerdictBar } from './components/charts/VerdictBar';
+export { Avatar, Callout, CmdBox, CmdInline, Dialog, Drawer, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, StateBlock, TabsFilter, TabsLine, TopBarActions, avatarFill, initialsOf, markFill, useTrail } from './components/Parts';
+// The console's icons (one stroke set, 24×24): `<Icon name="plus" />`, or `ICON` for the paths.
+export { ICON, Icon } from './shell/icons';
+export type { IconName } from './shell/icons';
+export { PlannedButton, PlannedTag } from './components/Planned';
+export type { BreadcrumbMode, Crumb, KpiCell, PartTone, SegChoice } from './components/Parts';
+export { useProduct } from './brand';
+export { ConflictNotice } from './components/ConflictNotice';
+export type { ConflictNoticeProps } from './components/ConflictNotice';
+export { KpiTile } from './components/KpiTile';
+export { Menu } from './components/Menu';
+export { PageHeader } from './components/PageHeader';
+export { Pill, RuleTag, ToBuild, VerdictPill } from './components/Pill';
+export { RadioCards } from './components/RadioCards';
+export { EmptyState, ErrorBoundary, ErrorState } from './components/States';
+export { Toggle } from './components/Toggle';
+export * as format from './lib/format';

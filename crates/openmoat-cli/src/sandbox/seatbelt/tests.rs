@@ -560,3 +560,9 @@ fn denies_match_either_case_on_a_case_insensitive_disk() {
         "{exact}"
     );
 }
+
+/// The proxy CA's key and the session key are never readable.
+mod proxy_keys;
+
+/// macOS's fixed links are followed the same on every platform.
+mod system_links;

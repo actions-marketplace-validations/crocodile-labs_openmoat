@@ -1,7 +1,9 @@
 # ADR-128: A microVM tier for `openmoat run`
 
-Status: proposed (design; only the flag, the image definition and the score entries are
-built) · Date: 2026-11-24 · Builds on ADR-018 (tiers), ADR-020 (the proxy), ADR-075 (the
+Status: proposed for Linux (design; the flag's refusal, the image definition and the score
+entries are built); for macOS amended and built as a preview by
+[ADR-146](ADR-146-macos-vm-boundary.md), where `--vm` and `--isolate` start the same
+guest · Date: 2026-11-24 · Builds on ADR-018 (tiers), ADR-020 (the proxy), ADR-075 (the
 guard relay), ADR-077 (full boundary), ADR-089 (the run's boundary record), ADR-108 (the
 protection score) and ADR-115 (a tier's score that names what is missing)
 
@@ -83,7 +85,8 @@ the agent can write.
    control character: OpenMoat's own init (which mounts the project and serves the
    proxy and guard ports) must be the guest's first process. OpenMoat downloads no image:
    the person builds or fetches one and names it; a reference image's build recipe is
-   future work. The policy lock pins the definition like the rest of the policy.
+   future work (since built for Intel Macs: `scripts/vm/build-image.sh`, ADR-146's note
+   of 2026-11-30). The policy lock pins the definition like the rest of the policy.
 
 7. **The score.** The VM tier has its own table, since its boundary is of another kind
    (a score compares runs on one platform and tier, ADR-108):

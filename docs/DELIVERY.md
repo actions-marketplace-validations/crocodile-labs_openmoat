@@ -5,7 +5,7 @@
 > [!NOTE]
 > **Read this when** you want every OpenMoat decision on this machine in your SIEM or log collector as it happens, not only when someone runs `openmoat audit export`.
 
-**On this page:** [How it works](#how-it-works) · [Set it up](#set-it-up) · [The configuration](#the-configuration) · [What is sent](#what-is-sent) · [Check it](#check-it) · [Collectors](#collectors) · [When a sink fails](#when-a-sink-fails) · [Limits](#limits)
+**On this page:** [How it works](#how-it-works) · [Set it up](#set-it-up) · [The configuration](#the-configuration) · [What is sent](#what-is-sent) · [OpenMoat Cloud](#openmoat-cloud) · [Check it](#check-it) · [Collectors](#collectors) · [When a sink fails](#when-a-sink-fails) · [Limits](#limits)
 
 OpenMoat can send each decision to up to four places ("sinks"): an OpenTelemetry
 (OTLP/HTTP) logs endpoint, or an HTTPS webhook whose bodies it signs. Delivery never
@@ -147,6 +147,214 @@ def valid(key: bytes, timestamp: str, body: bytes, signature: str) -> bool:
 
 Refuse a timestamp far from your own clock to refuse a replayed body. A gap in a webhook
 body is `{"first": "1", "last": "a0", "count": 160, "reason": "backlog_full"}`.
+
+## OpenMoat Cloud
+
+OpenMoat Cloud is your organisation's console for the machines that use OpenMoat
+(ADR-148). A machine joins it with one command, and sends it **metadata only** unless
+you turn more on: which agent made a call, the kind of tool, the verdict, the rule ids,
+the time, and keyed hashes of the session and of the action. A keyed hash is an
+HMAC-SHA-256 under your organisation's key, so Cloud can count equal commands without
+reading them. Who holds that key depends on your edition ([below](#the-organisation-key),
+ADR-156). The messages are defined in [spec/protocol/README.md](../spec/protocol/README.md)
+(ADR-152, ADR-153).
+
+### Join from the onboarding page
+
+After you create a workspace, Cloud's onboarding page shows the command to run, with a
+pairing code made for you (ADR-163). Copy it into a terminal on the machine:
+
+```console
+$ openmoat cloud enrol acme-labs --pair 7KQM-4TXD
+
+⠋ Waiting for approval on your onboarding page… 9:41
+  ctrl+c cancel
+
+✓ maya-mbp is connected to Acme Labs
+  Sending decision metadata now. Never your code, prompts or file contents.
+  Stop any time with openmoat cloud leave.
+```
+
+No browser opens and nothing is asked: the page shows this computer's name and what
+Cloud receives, and you approve there. The machine then keeps the same files as below
+and starts sending at once, metadata only. There is no `openmoat doctor --accept` for
+this change: the command accepts the Cloud sink it wrote, and nothing else. If
+`delivery.yaml` held other changes you had not accepted, it accepts nothing and says so;
+if other files changed (the policy, a hook file), they stay for `openmoat doctor
+--accept`, and the terminal says `openmoat doctor` has changes to review. With the
+possession gate on, it asks for your code first.
+
+The code works once, for ten minutes. Refused on the page, the terminal says `Refused on
+the onboarding page. Nothing was connected.`; a used or expired code says so and names
+both ways on: copy the command again from the page, or run `openmoat cloud enrol
+acme-labs` to approve in a browser. A self-hosted Cloud's page adds `--api <its API>`.
+Like every `cloud enrol`, it refuses to run from an agent or without a terminal.
+
+### Join in a browser
+
+For a second machine, or a server you reach over SSH:
+
+```bash
+openmoat cloud enrol acme-labs
+```
+
+1. Your browser opens the sign-in page; the terminal shows its full address, a code and
+   this computer's name. Check that the page shows the same two: a code someone else
+   sent you would show their machine, not yours. Use the browser where you are signed in
+   to OpenMoat; if a different browser opened, copy the address there.
+2. After you confirm, the terminal shows what Cloud receives and asks `Continue? [Y/n]`.
+   `n` keeps nothing and revokes the token Cloud just issued.
+3. The machine token goes to `~/.moat/delivery/cloud.token` and the organisation key to
+   `~/.moat/delivery/cloud-org.key`, both readable by you only; agents can read neither.
+   A Cloud sink is added to `delivery.yaml`.
+
+`--no-browser` prints the page's address instead of opening it; `--org-key <file>` uses
+the key in that file (64 hex digits) instead of the one below.
+
+**A Cloud of your own.** By default the machine talks to the shared service's API,
+`https://api.openmoat.dev`. A self-hosted or dedicated Cloud's console shows the command
+with `--api <its API>` (its console address with `/api`); copy it as shown, or set it once
+in your shell:
+
+```bash
+openmoat cloud enrol acme-labs --api https://openmoat.acme.internal/api
+OPENMOAT_CLOUD_API=https://openmoat.acme.internal/api openmoat cloud enrol acme-labs
+```
+
+`--api` wins over `OPENMOAT_CLOUD_API`. The API must be https; a debug build of
+`openmoat` also talks plain http to this machine (`http://localhost:5193/api`), for a Cloud
+you run locally. `leave`, `status --check` and the sink use the API recorded at
+enrolment, never the variable.
+
+### Check, and leave
+
+```bash
+openmoat cloud status --check   # and: --format json
+openmoat cloud leave
+```
+
+`status` reads files only; `--check` also asks the API this machine enrolled with whether it
+still accepts the token (one request carrying the token, no body). It answers `accepted by
+Cloud just now`, `refused by Cloud: revoked or expired` (someone revoked it under Machine
+tokens in the console, or it expired) with the next steps, or `not checked: <why>` when
+Cloud could not be reached. `leave` tells Cloud to revoke the token, takes
+the Cloud sink out of `delivery.yaml` and deletes the token, the key and the enrolment
+record; if Cloud cannot be reached, everything on the machine is still removed and it says
+the token stays valid until someone revokes it in the console.
+
+### The organisation key
+
+| Edition | Who holds the key | What you do |
+|---|---|---|
+| Personal, Teams (`cloud_held`) | OpenMoat Cloud makes it when the organisation is created, keeps it encrypted under a cloud key-management key, never uses it, and sends it to each machine when it signs in | nothing |
+| Business, Enterprise (`customer_held`) | your company; Cloud never has it | your admin installs it, owner-only for your account, at `/Library/Application Support/OpenMoat/org.key` (macOS), `/etc/openmoat/org.key` (Linux) or `C:\ProgramData\OpenMoat\org.key` (Windows), usually through device management |
+
+With `cloud_held`, OpenMoat Cloud could in principle use the key to test guesses against
+your command hashes (hash a guessed command and compare). It is encrypted at rest and no
+service of Cloud uses it; an organisation that must rule this out uses `customer_held`.
+The privacy screen says which one applies. For `customer_held`, a sign-in without the key
+on the machine stops, revokes the token it got, and says: "Ask your admin to install the
+organisation key, or run with --org-key <file>." Agents can read none of these files:
+`kernel-self` denies the macOS and Linux paths, and `org-key-windows` denies
+`C:\ProgramData\OpenMoat\` on Windows. The Windows rule is applied by the hook only
+(`hook_only`), because the agents' OS sandbox rules take Unix paths only; a program a
+sandboxed command starts is kept from the key there by the folder's access list, which is
+your administrator's.
+
+Joined in a browser, nothing is sent yet: the changed `delivery.yaml` stops every agent
+call until you run
+
+```bash
+openmoat doctor --accept
+```
+
+which starts sending (and asks for your possession code when the gate is on).
+
+### The Cloud sink
+
+```yaml
+sinks:
+  - id: cloud
+    cloud: https://api.openmoat.dev
+    org: acme-labs
+    full_text: false          # true: each event's masked text too (ADR-152)
+    share: []                 # the v1.1 groups this machine also sends
+    share_names: false        # display names of repositories and MCP servers
+    repository_salt: …        # optional: 64 hex digits your console gives, for repository hashes
+```
+
+`share:` lists groups by name: `sessions` (session start and end), `taint` (which calls
+made a session stricter, as rule id and kind), `usage` (model name and token counts),
+`identities` (keyed hashes of each call's repository and MCP server), `team` (team bundle
+results), `local_state` (counts of local grants and brokered secrets) and `check_diff`
+(sent from CI only). `share_names: true` needs `identities`. An unknown or repeated
+group is refused, and the file then sends nothing. Each change is accepted with
+`openmoat doctor --accept`, which names each group turned on or off (and `share_names`
+and `full_text`) before it re-pins:
+
+```console
+$ openmoat doctor --accept
+…
+Cloud delivery: metadata + sessions · full text off → api.openmoat.dev (acme-labs)
+  + sessions: when each session started and ended
+✔ lock re-pinned for 9 files
+```
+
+Cloud cannot turn a group on. The groups are defined today,
+and the sink limits every batch to them; the readers that fill them (session events,
+usage, taint steps, repository remotes) are still to be built, so no group adds anything
+yet.
+
+Each batch is a `DecisionBatch` sent to `<cloud>/v1/decisions` with `Authorization:
+Bearer <machine token>`, through the same client, retries and gap handling as every
+sink. An event OpenMoat itself recorded (no agent's call) is not sent. A Cloud that reads
+protocol 1.0 is sent none of 1.1's fields.
+
+### See it, leave it
+
+```bash
+openmoat cloud status                 # enrolled? which organisation, what is shared, last sent
+openmoat cloud status --format json
+openmoat cloud leave                  # revoke the token, remove the sink, the token and the key
+```
+
+```console
+$ openmoat cloud status
+✓ maya-mbp is enrolled in acme-labs
+
+  Machine         m_01hx
+  Key             held by OpenMoat Cloud, encrypted, never used
+  Sends           metadata only · full text off
+  Accepted        yes
+  Last sent       2026-12-04 14:21:07 UTC · 12 s ago
+  Stop any time   openmoat cloud leave
+
+Nothing changed on the machine: it keeps checking every call and keeps reporting.
+A machine token is not a browser session.
+```
+
+The machine token is not a browser session: signing out of the console, or out of every
+browser, leaves the machine enrolled and sending. When Cloud refuses the token (`HTTP
+401`: someone revoked the machine in the console, or the token expired), the sink pauses
+and `cloud status` says so instead of "✓":
+
+```console
+$ openmoat cloud status
+✗ maya-mbp is enrolled in acme-labs, but Cloud refuses its token: it was revoked or has expired
+…
+  Last error      token revoked or expired (HTTP 401)
+  Stop any time   openmoat cloud leave
+
+This machine keeps checking every call; Cloud refuses only its reports.
+Next: stop sending, then join again if you should:
+  openmoat cloud leave
+  openmoat cloud enrol acme-labs
+```
+
+`cloud leave` re-pins `delivery.yaml` only when it matched what you accepted before; if
+Cloud cannot be reached, everything is still removed here and the token stays valid until
+someone revokes it in the console. Agents may run `cloud status`; `cloud enrol` and `cloud
+leave` are yours only, at a terminal (the default policy denies them to agents).
 
 ## Check it
 

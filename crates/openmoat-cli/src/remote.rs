@@ -16,10 +16,12 @@ pub mod channel;
 pub mod channels;
 mod connect;
 mod gate;
+pub mod held;
 /// Also the transport of minted secrets (ADR-118, `secrets/mint.rs`).
 pub(crate) mod https;
 pub mod listen;
 pub mod live;
+pub mod pending;
 mod prompt;
 mod refused;
 mod request;

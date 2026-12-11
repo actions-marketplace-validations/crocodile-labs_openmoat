@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{CompiledPolicy, EvalContext, checked_atoms};
 use crate::action::{Action, AtomicAction};
-use crate::pattern::{GlobPattern, any_match};
+use crate::pattern::{Built, GlobPattern, any_match};
 use crate::policy::{Policy, PolicyError};
 use crate::realpath::PathResolver;
 use crate::repo::REPO_RULE_PREFIX;
@@ -59,6 +59,19 @@ pub struct Taint {
     /// imply.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<super::labels::Label>,
+    /// The labels no file or commit of the session can hold yet: each came in
+    /// after the session's last write, by a call that wrote nothing (ADR-140).
+    /// A sink that sends files the session made, not words the model chose
+    /// (`git push`, `npm publish`), carries every label but these. Empty is the
+    /// strict side: a fold from before this was kept says every label may be
+    /// in a file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unwritten: Vec<String>,
+    /// Whether the call this taint was taken from wrote a file or a commit:
+    /// read by [`Taint::absorb`], which then counts every label held so far as
+    /// written. Never set on a session's fold.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub writes: bool,
 }
 
 /// Where untrusted content a session read came from: the one list of what
@@ -114,8 +127,19 @@ impl UntrustedKind {
 }
 
 impl Taint {
-    /// Add what another call exposed the session to.
+    /// Add what another call exposed the session to. `other` came after what
+    /// `self` holds: when it wrote, its files may hold every label held so
+    /// far (ADR-140).
     pub fn absorb(&mut self, other: Taint) {
+        if other.writes {
+            self.unwritten.clear();
+        }
+        for label in &other.labels {
+            let new = self.add_label(&label.name, &label.source);
+            if new && other.unwritten.contains(&label.name) {
+                self.unwritten.push(label.name.clone());
+            }
+        }
         for secret in other.secrets {
             if !self.secrets.contains(&secret) {
                 self.secrets.push(secret);
@@ -130,9 +154,6 @@ impl Taint {
         if self.seen.is_none() {
             self.seen = other.seen;
         }
-        for label in other.labels {
-            self.add_label(&label.name, &label.source);
-        }
     }
 }
 
@@ -140,10 +161,11 @@ impl Taint {
 pub(super) fn compile_protected(
     policy: &Policy,
     ctx: &EvalContext,
+    built: &mut Built,
 ) -> Result<Vec<GlobPattern>, PolicyError> {
     crate::taint::protected_writes(policy.taint.as_ref())
         .flat_map(|p| ctx.spellings(p))
-        .map(|p| GlobPattern::compile(&p, ctx.case_insensitive_paths))
+        .map(|p| GlobPattern::compile_in(&p, ctx.case_insensitive_paths, built))
         .collect()
 }
 
@@ -151,13 +173,14 @@ pub(super) fn compile_protected(
 pub(super) fn compile_private(
     policy: &Policy,
     ctx: &EvalContext,
+    built: &mut Built,
 ) -> Result<Vec<GlobPattern>, PolicyError> {
     policy
         .taint
         .iter()
         .flat_map(|t| &t.private_paths)
         .flat_map(|p| ctx.spellings(p))
-        .map(|p| GlobPattern::compile(&p, ctx.case_insensitive_paths))
+        .map(|p| GlobPattern::compile_in(&p, ctx.case_insensitive_paths, built))
         .collect()
 }
 
@@ -227,6 +250,10 @@ impl CompiledPolicy<'_> {
         if let Some(seen) = taint.seen.clone() {
             taint.add_label(super::labels::LABEL_EXTERNAL, &seen);
         }
+        taint.writes = super::labels::writes(atoms);
+        if !taint.writes {
+            taint.unwritten = taint.labels.iter().map(|l| l.name.clone()).collect();
+        }
         taint
     }
 
@@ -294,9 +321,20 @@ impl CompiledPolicy<'_> {
     /// network to any host but the secret's own, and every MCP call, web
     /// search and unknown tool (the hosts they reach are unknown), needs review; after untrusted content, a write to
     /// a protected path needs review. Merging keeps the strictest verdict, so this
-    /// never loosens a decision.
+    /// never loosens a decision. Once a glob did not build, the `kernel-error`
+    /// deny (`engine/unbuilt.rs`).
     #[must_use]
     pub fn with_taint(
+        &self,
+        decision: Decision,
+        action: &Action,
+        paths: &dyn PathResolver,
+        taint: &Taint,
+    ) -> Decision {
+        self.checked(self.tightened_by(decision, action, paths, taint))
+    }
+
+    fn tightened_by(
         &self,
         decision: Decision,
         action: &Action,

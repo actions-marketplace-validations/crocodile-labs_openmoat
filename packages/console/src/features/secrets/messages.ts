@@ -1,0 +1,28 @@
+// Secrets. `p` is the product's name.
+export const m = {
+  title: 'Secrets',
+  help: 'keep a token from the agent',
+  sub: 'Tokens your agents use without ever holding them. Values stay on each machine.',
+  noValue: 'No secret value ever reaches this console. Secrets and hosts show as keyed hashes; names show only where a machine shares them.',
+  tiles: {
+    brokered: 'Brokered secrets',
+    brokeredFoot: 'ids across the team',
+    machines: 'Machines using the broker',
+    machinesLink: 'Machines ›',
+    inFindings: (rule: string) => `${rule}: see these denies in Findings`,
+    placeholder: 'Placeholder sent elsewhere',
+    placeholderRule: 'placeholder-egress · deny',
+    token: 'Token sent to the wrong host',
+    tokenRule: 'token-egress · deny',
+  },
+  table: 'Brokered on your machines',
+  tableSub: (p: string) => `The agent sees a placeholder; ${p} puts the value into one header, for one host.`,
+  cols: { secret: 'Secret', host: 'Sent only to', scope: 'Requests', machines: 'Machines', value: 'Value' },
+  allRequests: 'all requests',
+  onMachine: 'on the machine only',
+  caption: 'Brokered secrets',
+  empty: { title: 'No brokered secrets yet', body: 'Add one on a machine: openmoat secret add gh. The agent then sees a placeholder, never the token.' },
+  addTitle: 'Add one on a machine',
+  commands: 'Commands to add a brokered secret',
+  add: ['openmoat secret add gh', 'openmoat secret add stripe --host api.stripe.com --env STRIPE_API_KEY'],
+} as const;

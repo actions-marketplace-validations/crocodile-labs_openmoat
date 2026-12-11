@@ -6,10 +6,11 @@
 //! is expressed through per-kind `defaults`, never through a deny rule.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use crate::action::{Action, AtomicAction};
 use crate::kind::Kind;
-use crate::pattern::{GlobPattern, ShellPattern, any_match};
+use crate::pattern::{Built, GlobPattern, ShellPattern, Unbuilt, any_match};
 use crate::policy::{Policy, PolicyError, RuleGroup};
 use crate::programs::{self, NoResolver, ProgramResolver};
 use crate::realpath::PathResolver;
@@ -21,6 +22,7 @@ mod atoms;
 mod contents;
 mod context;
 mod egress;
+mod expanded;
 mod injection;
 mod labels;
 mod packages;
@@ -28,12 +30,16 @@ mod sections;
 mod staging;
 mod taint;
 mod trifecta;
+mod unbuilt;
 
-use atoms::{checked_atoms, value_read_atoms};
+use atoms::{checked_atoms, checked_atoms_and_globs, value_read_atoms};
+#[cfg(test)]
+pub(crate) use context::tests::sample_contexts;
 pub use labels::{DATA_FLOW_ATOM, Label};
 pub(crate) use sections::Section;
 pub use staging::{STAGING_ATOM, Staging};
 pub use taint::{Secret, Taint, UntrustedKind};
+pub use unbuilt::GlobBuilds;
 
 /// Everything the engine needs from the environment. Supplied by the caller.
 #[derive(Debug, Clone)]
@@ -94,6 +100,8 @@ pub struct CompiledPolicy<'p> {
     requests: crate::requests::RequestRules,
     /// Paths `taint.private_paths` names, whose reads are private data (ADR-113).
     private: Vec<GlobPattern>,
+    /// Set when a glob built on first use did not build (`engine/unbuilt.rs`).
+    unbuilt: Arc<Unbuilt>,
 }
 
 #[derive(Debug)]
@@ -126,8 +134,12 @@ impl<'p> CompiledPolicy<'p> {
     /// Compile every pattern of `policy` for `ctx`. Fails on a pattern that does
     /// not compile, and on a `moved_dirs` entry whose `default` could alias every
     /// pattern (empty, bare `/`, or not an absolute or `~/`-rooted directory).
+    ///
+    /// A glob whose text cannot fail to parse is built when a call first needs
+    /// it (ADR-132); every other is built here, so every compile error comes
+    /// from here as before.
     pub fn compile(policy: &'p Policy, ctx: &EvalContext) -> Result<Self, PolicyError> {
-        Self::build(Cow::Borrowed(policy), ctx)
+        Self::build(Cow::Borrowed(policy), ctx, GlobBuilds::OnFirstUse)
     }
 
     /// [`Self::compile`] for a policy the result keeps, so it borrows nothing.
@@ -135,30 +147,45 @@ impl<'p> CompiledPolicy<'p> {
         policy: Policy,
         ctx: &EvalContext,
     ) -> Result<CompiledPolicy<'static>, PolicyError> {
-        CompiledPolicy::build(Cow::Owned(policy), ctx)
+        CompiledPolicy::build(Cow::Owned(policy), ctx, GlobBuilds::OnFirstUse)
     }
 
-    fn build(policy: Cow<'p, Policy>, ctx: &EvalContext) -> Result<Self, PolicyError> {
+    fn build(
+        policy: Cow<'p, Policy>,
+        ctx: &EvalContext,
+        builds: GlobBuilds,
+    ) -> Result<Self, PolicyError> {
         ctx.validate_moved_dirs()?;
-        let compile_list = |groups: &[RuleGroup], allow: bool| {
+        // Each text the policy names is built once (`pattern/built.rs`).
+        let unbuilt = Arc::<Unbuilt>::default();
+        let mut built = builds.store(&unbuilt);
+        let mut compile_list = |groups: &[RuleGroup], allow: bool| {
             groups
                 .iter()
-                .map(|g| CompiledGroup::compile(g, ctx, allow))
+                .map(|g| CompiledGroup::compile(g, ctx, allow, &mut built))
                 .collect::<Result<Vec<_>, _>>()
         };
+        let deny = compile_list(&policy.deny, false)?;
+        let repo_review = compile_list(&policy.repo_review, false)?;
+        let allow = compile_list(&policy.allow, true)?;
+        let review = compile_list(&policy.review, false)?;
+        let defer = compile_list(&policy.defer, false)?;
+        // From the spellings the deny groups were compiled with.
+        let folders = contents::ProtectedFolders::compile(&deny, ctx);
         Ok(Self {
             ctx: ctx.clone(),
-            deny: compile_list(&policy.deny, false)?,
-            repo_review: compile_list(&policy.repo_review, false)?,
-            allow: compile_list(&policy.allow, true)?,
-            review: compile_list(&policy.review, false)?,
-            defer: compile_list(&policy.defer, false)?,
-            protected: taint::compile_protected(&policy, ctx)?,
-            folders: contents::ProtectedFolders::compile(&policy.deny, ctx),
-            inside: staging::compile_inside(&policy, ctx)?,
+            deny,
+            repo_review,
+            allow,
+            review,
+            defer,
+            protected: taint::compile_protected(&policy, ctx, &mut built)?,
+            folders,
+            inside: staging::compile_inside(&policy, ctx, &mut built)?,
             requests: crate::requests::RequestRules::for_hook(&policy.requests)?,
-            private: taint::compile_private(&policy, ctx)?,
+            private: taint::compile_private(&policy, ctx, &mut built)?,
             policy,
+            unbuilt,
         })
     }
 
@@ -185,8 +212,17 @@ impl<'p> CompiledPolicy<'p> {
     /// Returns `None` for a whole-pipeline atom that no rule mentions: pipelines
     /// are only there so rules like `curl * | sh` can see across `|`; the
     /// per-sub-command atoms carry the default verdict.
+    ///
+    /// Once a glob of this compile did not build, the `kernel-error` deny
+    /// (`engine/unbuilt.rs`).
     #[must_use]
     pub fn evaluate_atomic(&self, action: &AtomicAction) -> Option<Decision> {
+        let decided = self.atomic(action);
+        self.failed().or(decided)
+    }
+
+    /// [`Self::evaluate_atomic`] before the failure mark is read.
+    fn atomic(&self, action: &AtomicAction) -> Option<Decision> {
         if let Some(deny) = Self::hit(&self.deny, Verdict::Deny, action) {
             return Some(deny);
         }
@@ -240,12 +276,18 @@ impl<'p> CompiledPolicy<'p> {
 }
 
 impl CompiledGroup {
-    /// `allow` says whether the group is an allow rule ([`Self::bare_hosts`]).
-    fn compile(group: &RuleGroup, ctx: &EvalContext, allow: bool) -> Result<Self, PolicyError> {
+    /// `allow` says whether the group is an allow rule ([`Self::bare_hosts`]);
+    /// `built`, the globs this compile built so far.
+    fn compile(
+        group: &RuleGroup,
+        ctx: &EvalContext,
+        allow: bool,
+        built: &mut Built,
+    ) -> Result<Self, PolicyError> {
         let shell = group
             .shell
             .iter()
-            .map(|p| ShellPattern::compile(p))
+            .map(|p| ShellPattern::compile_in(p, built))
             .collect::<Result<_, _>>()?;
         let mut globs: [Vec<GlobPattern>; Kind::ALL.len()] = Default::default();
         let mut bare: [Vec<GlobPattern>; Kind::ALL.len()] = Default::default();
@@ -255,10 +297,10 @@ impl CompiledGroup {
                 Kind::Net | Kind::Fetch => true,
                 _ => false,
             };
-            let compile = |patterns: &mut dyn Iterator<Item = &String>| {
+            let mut compile = |patterns: &mut dyn Iterator<Item = &String>| {
                 patterns
                     .flat_map(|p| ctx.spellings(p))
-                    .map(|p| GlobPattern::compile(&p, case_insensitive))
+                    .map(|p| GlobPattern::compile_in(&p, case_insensitive, built))
                     .collect::<Result<Vec<_>, _>>()
             };
             let patterns = group.patterns(kind);
@@ -273,7 +315,7 @@ impl CompiledGroup {
             shell,
             globs,
             bare_hosts: allow.then_some(bare),
-            when: arguments::CompiledWhen::compile(&group.when, ctx)?,
+            when: arguments::CompiledWhen::compile(&group.when, ctx, built)?,
         })
     }
 
@@ -333,26 +375,32 @@ impl CompiledPolicy<'_> {
         action: &Action,
         paths: &dyn PathResolver,
     ) -> (Vec<AtomicAction>, Option<String>) {
-        let (atoms, unparsed) = self.all_atoms(action, paths);
+        let (atoms, unparsed, _) = self.all_atoms(action, paths);
         (atoms, unparsed.map(|u| u.reason))
     }
 
     /// [`checked_atoms`] and the atoms of any token or placeholder they send
     /// where it does not belong ([`egress`]), and of personal data and
-    /// unprefixed credentials they send that a rule of this policy names (ADR-052).
+    /// unprefixed credentials they send that a rule of this policy names (ADR-052);
+    /// and the commands with a word the shell expands as a glob (`expanded.rs`).
     fn all_atoms(
         &self,
         action: &Action,
         paths: &dyn PathResolver,
-    ) -> (Vec<AtomicAction>, Option<crate::shell::Unparsed>) {
-        let (mut atoms, unparsed) = checked_atoms(action, &self.ctx, self.opens_as(), paths);
+    ) -> (
+        Vec<AtomicAction>,
+        Option<crate::shell::Unparsed>,
+        Vec<Vec<String>>,
+    ) {
+        let (mut atoms, unparsed, globbed) =
+            checked_atoms_and_globs(action, &self.ctx, self.opens_as(), paths);
         let egress = egress::atoms(action, &atoms, &self.policy.secrets)
             .into_iter()
             .filter(|atom| !egress::counts_where_named(atom) || self.matched_rules(atom).is_some())
             // data in a host name counts only on its way to a host no rule allows (ADR-123)
             .filter(|atom| egress::host_data(atom).is_none_or(|host| !self.allows_host(host)));
         atoms.extend(egress);
-        (atoms, unparsed)
+        (atoms, unparsed, globbed)
     }
 
     /// Whether an allow rule of the policy lists `host` for a connection.
@@ -388,6 +436,23 @@ impl CompiledPolicy<'_> {
         )
     }
 
+    /// The installs of `action` that read a lockfile or a requirements file
+    /// from the project (`npm ci`, `uv sync`, `pip install -r r.txt`), each
+    /// with the directory it starts from (ADR-139). Only a shell command has any.
+    #[must_use]
+    pub fn lock_installs(&self, action: &Action) -> Vec<crate::LockInstall> {
+        let Action::Shell { command } = action.shown() else {
+            return Vec::new();
+        };
+        crate::shell::installs::locked::lock_installs(
+            command,
+            &crate::shell::ShellContext {
+                home: &self.ctx.home,
+                cwd: &[Some(self.ctx.cwd.clone())],
+            },
+        )
+    }
+
     /// The files `action` runs as code (ADR-039): a script an interpreter or a
     /// shell runs (`python3 x.py`, `bash x.sh`, `source x`), a file it loads
     /// first (`node -r ./x.js`) and a program named by a path (`./x`), through
@@ -413,7 +478,9 @@ impl CompiledPolicy<'_> {
         resolver: &dyn ProgramResolver,
         paths: &dyn PathResolver,
     ) -> Decision {
-        let (atoms, unparsed) = self.all_atoms(action, paths);
+        let (atoms, unparsed, globbed) = self.all_atoms(action, paths);
+        // `gh auth tok*`: what a glob word may become adds its deny or review
+        let expanded = self.expanded_commands(&globbed);
         // a runner's package the project installed or declared (ADR-102)
         let atoms = packages::on_hand(atoms, &self.ctx, resolver);
         let pins = atoms.iter().filter_map(|atom| match atom {
@@ -474,12 +541,13 @@ impl CompiledPolicy<'_> {
         // The requests a command or fetch tool sends to a `requests:` host
         // (ADR-062): a deny or a review, never an allow.
         let requests = crate::requests::hook::decisions(&self.requests, action, &atoms);
-        atoms
+        let decided = atoms
             .iter()
-            .filter_map(|atom| self.evaluate_atomic(atom))
+            .filter_map(|atom| self.atomic(atom))
             .chain(folders)
             .chain(requests)
             .chain(aliased)
+            .chain(expanded)
             .chain(value_reads)
             .chain(pins)
             .chain(unparsed)
@@ -489,7 +557,9 @@ impl CompiledPolicy<'_> {
                 acc.merge(next);
                 acc
             })
-            .unwrap_or_else(|| unparseable(verdict, "action has no evaluable parts".to_owned()))
+            .unwrap_or_else(|| unparseable(verdict, "action has no evaluable parts".to_owned()));
+        // Last, once every glob the decision needed was asked (ADR-132).
+        self.checked(decided)
     }
 }
 

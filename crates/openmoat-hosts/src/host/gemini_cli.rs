@@ -84,6 +84,28 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         on_pre_tool_use: None,
         on_no_prompt: None,
         defer_is_review_on_no_prompt: false,
+        // The hook input names no approval mode (hooks reference). A review
+        // is a forced confirmation even in YOLO (`HOST.md`, "Reviews").
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "`--yolo` and `--approval-mode=yolo`, flags of one run (YOLO cannot be \
+                        saved in the settings; `security.disableYoloMode: true` refuses it), \
+                        and `general.defaultApprovalMode: auto_edit`, which approves edit \
+                        tools unasked; a review is still put to the person in both",
+            sources: &[
+                "https://geminicli.com/docs/hooks/reference/",
+                "https://geminicli.com/docs/reference/configuration/",
+            ],
+            refusal: Some(crate::Refusal {
+                setting: "`security.disableYoloMode: true`",
+                refuses: "`--yolo`, which OpenMoat's hook is not shown",
+                set: |doc| {
+                    doc.pointer("/security/disableYoloMode")
+                        .and_then(serde_json::Value::as_bool)
+                        == Some(true)
+                },
+            }),
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing or killed, which the hook \
@@ -159,6 +181,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &Prefixed,
         call_ids: None,
         auto_start: None,
+        // `httpUrl` is Streamable HTTP and `url` the older SSE transport; the
+        // transport follows the key, with no `type`.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[
+                ("httpUrl", crate::contract::McpTransport::StreamableHttp),
+                ("url", crate::contract::McpTransport::Sse),
+            ],
+            kind_key: "type",
+            kinds: &[],
+            kind_required: false,
+            remote_keys: &["headers", "authProviderType", "oauth"],
+            stdio_kind: None,
+            source: "https://geminicli.com/docs/tools/mcp-server/",
+        }),
     }),
     // A trusted folder's `.gemini/settings.json` is merged over the user's:
     // `hooksConfig.disabled` lists are joined, and its `BeforeTool` hooks run
@@ -234,6 +270,13 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         args: &[],
         writes: &[crate::RunWrite::ConfigDir],
     },
+    // `sanitizeEnvironment` (`packages/core/src/services/environmentSanitization.ts`),
+    // which builds every hook's environment (`hooks/hookRunner.ts`), keeps a
+    // name that starts `GEMINI_CLI_` before any other check, and removes every
+    // name outside a short list when `GITHUB_SHA` is set, or a name holding
+    // `TOKEN` when redaction is on: the relay's plain names do not reach the
+    // hook there (ADR-147).
+    relay_env_prefix: Some("GEMINI_CLI_"),
     run_env: &[
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY",
@@ -247,6 +290,16 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     // (ADR-109).
     ledger: crate::Ledger {
         project_hook_files: &["settings.json"],
+        // Gemini CLI "loads extensions from `<home>/.gemini/extensions`", each
+        // with its `gemini-extension.json` (MCP servers it starts) and
+        // `hooks/hooks.json`. OpenMoat's own extension is `openmoat`
+        // (ADR-138).
+        code_dirs: &[crate::CodeDir::new(
+            &["extensions"],
+            "extension (hooks and MCP servers it starts)",
+            "https://geminicli.com/docs/extensions/reference/",
+        )
+        .except(&["openmoat"])],
         ..crate::Ledger::BASE
     },
     ..HostSpec::BASE

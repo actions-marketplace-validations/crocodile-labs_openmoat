@@ -1,0 +1,28 @@
+// Live activity.
+export const m = {
+  title: 'Live activity',
+  help: 'openmoat watch',
+  sub: 'Every call on every machine as it is decided, within a second',
+  subLocal: 'Every call on this machine as it is decided, within a second',
+  streaming: (perMinute: string) => `Streaming · ${perMinute} calls/min`,
+  paused: (missed: string) => `Paused · ${missed} new`,
+  pausedNote: (at: string, missed: string) => `Paused at ${at}. ${missed} new call${missed === '1' ? '' : 's'} since. Resume to catch up.`,
+  reconnectingShort: 'Reconnecting…',
+  reconnecting: { title: 'Reconnecting to the stream…', body: 'Your machines are not affected.' },
+  pause: 'Pause',
+  resume: 'Resume',
+  queryLabel: 'The verdicts shown',
+  queryAll: 'every verdict',
+  verdictLabel: 'Verdicts',
+  toolLabel: 'Tool',
+  tools: { all: 'All tools', shell: 'Shell', file: 'File', fetch: 'Fetch', mcp: 'MCP' },
+  today: 'today',
+  cols: { time: 'Time', verdict: 'Verdict', machine: 'Machine · agent', tool: 'Tool', call: 'Call', rule: 'Rule', check: 'Check time' },
+  caption: 'Decisions as machines make them, newest first',
+  quiet: { title: 'Quiet right now', body: 'No calls in the last minute. Calls show here within a second of each decision.' },
+  footnote: 'cmd#… is a keyed hash: that machine sends metadata only; text shows only from full-text machines. The same stream in a terminal:',
+  watch: 'openmoat watch',
+  /** The local console's default run shows keyed hashes; `--full-text` the masked text. */
+  metadataOnly: { title: 'Metadata only', body: 'Each call is a keyed hash. Start with --full-text to see the text.' },
+  fullText: { title: 'Full text on', body: 'Each call’s text, masked as the audit log records it. Anyone with the link can read it.' },
+} as const;

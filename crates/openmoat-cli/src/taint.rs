@@ -27,6 +27,7 @@ use crate::home::Home;
 use crate::integrity::sha256_hex;
 use crate::realpath::FsPathResolver;
 
+pub mod file_labels;
 pub mod injected;
 pub mod issued;
 pub mod provenance;
@@ -144,6 +145,11 @@ fn fold_session(
     };
     let mut saved = Instant::now();
     let write = |out: &SessionTaint, upto: EventId| -> Result<CacheWrite> {
+        // A glob that did not build answered "no match" (ADR-132): a fold that
+        // may have missed what tainted the session is never kept.
+        if let Some(why) = policy.unbuilt() {
+            bail!("{why}");
+        }
         Ok(CacheWrite {
             session: session.to_owned(),
             host,
@@ -197,6 +203,9 @@ fn fold_session(
         out.untrusted_last_ms = out.untrusted_last_ms.max(Some(exposure.last_ts_ms));
         out.untrusted_last_row = out.untrusted_last_row.max(Some(exposure.last_event.0));
     }
+    // Labels files brought in (ADR-140), looked up like file provenance.
+    let labels = file_labels::of_session(store, policy, session, host.id())?;
+    out.taint.add_file_labels(&labels);
     Ok((out, write))
 }
 

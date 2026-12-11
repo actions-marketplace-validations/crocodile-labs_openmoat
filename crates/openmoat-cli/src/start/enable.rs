@@ -1,11 +1,12 @@
 //! Turning sandboxed start on for the agents a person chose, as `openmoat
-//! init`'s question and `openmoat confine` both do: the shims, then the two
-//! lines that put their directory first on `PATH` (ADR-106, ADR-108 §8).
+//! init --sandboxed-start` and `openmoat confine` both do: the shims, then the
+//! two lines that put their directory first on `PATH` (ADR-106, ADR-108 §8).
 
 use std::io::Write as _;
 use std::path::Path;
 
 use anyhow::Result;
+use openmoat_hosts::{ConfinedRunChecked, Host, Runner};
 
 use super::{Record, Shim, rc, shim_dir};
 use crate::home::Home;
@@ -18,6 +19,38 @@ pub fn score_change(run: Option<u32>) -> String {
     match run {
         Some(points) => format!("hook only 0/100 → openmoat run {points}/100"),
         None => "hook only 0/100 → openmoat run".to_owned(),
+    }
+}
+
+/// Whether the real agent passed the weekly confined step on this system
+/// (ADR-136), in the words `openmoat confine`, `openmoat init
+/// --sandboxed-start` and `openmoat status` add to its row.
+pub fn evidence(host: Host) -> String {
+    evidence_words(
+        host.display_name(),
+        host.spec().weekly.confined_run_checked,
+        Runner::this_system(),
+    )
+}
+
+fn system(runner: Runner) -> &'static str {
+    match runner {
+        Runner::Linux => "Linux",
+        Runner::Mac => "macOS",
+    }
+}
+
+fn evidence_words(name: &str, checked: ConfinedRunChecked, here: Option<Runner>) -> String {
+    match here {
+        Some(runner) if checked.on(runner) => format!(
+            "the real {name} passed OpenMoat's weekly run under `openmoat run` on {}",
+            system(runner)
+        ),
+        Some(runner) => format!(
+            "the real {name} has not yet passed OpenMoat's weekly run under `openmoat run` on {}",
+            system(runner)
+        ),
+        None => "OpenMoat's weekly check runs no real agent on this system".to_owned(),
     }
 }
 
@@ -93,25 +126,6 @@ pub fn enable(
     Ok(())
 }
 
-/// What `d` shows for sandboxed start: each shim whole, and the lines added
-/// to the start-up file.
-pub fn diff(home: &Home, shims: &[Shim], user: &Path, out: &mut Deferred) -> Result<()> {
-    let dir = shim_dir(home);
-    for shim in shims {
-        writeln!(out, "--- {} (new file)", dir.join(shim.name).display())?;
-        for line in shim.text.lines() {
-            writeln!(out, "+ {line}")?;
-        }
-    }
-    let shell = std::env::var("SHELL").ok();
-    if let Some(file) = rc::file(user, shell.as_deref())
-        && Record::load(home)?.rc.is_none()
-    {
-        write!(out, "{}", rc::diff(&file, &rc::lines(&dir, user)))?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +137,29 @@ mod tests {
             "hook only 0/100 → openmoat run 85/100"
         );
         assert_eq!(score_change(None), "hook only 0/100 → openmoat run");
+    }
+
+    const LINUX_RUN: ConfinedRunChecked = ConfinedRunChecked {
+        runners: &[Runner::Linux],
+        run: Some("https://example.test/actions/runs/1"),
+    };
+
+    /// The evidence names the system, and says plainly where there is none
+    /// (ADR-136).
+    #[test]
+    fn the_evidence_names_a_real_run_on_this_system_or_its_absence() {
+        assert_eq!(
+            evidence_words("Agent X", LINUX_RUN, Some(Runner::Linux)),
+            "the real Agent X passed OpenMoat's weekly run under `openmoat run` on Linux"
+        );
+        assert_eq!(
+            evidence_words("Agent X", LINUX_RUN, Some(Runner::Mac)),
+            "the real Agent X has not yet passed OpenMoat's weekly run under `openmoat run` \
+             on macOS"
+        );
+        assert_eq!(
+            evidence_words("Agent X", ConfinedRunChecked::NONE, None),
+            "OpenMoat's weekly check runs no real agent on this system"
+        );
     }
 }

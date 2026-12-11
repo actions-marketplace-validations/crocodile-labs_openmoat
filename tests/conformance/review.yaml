@@ -108,6 +108,12 @@
   threat: T7
   action: { shell: "   " }
   expect: { verdict: defer, rules: [unparseable] }
+# A `function` body is classified as the command it is: an everyday one keeps
+# the verdict it had, the call of a function no rule names (`build`) defers.
+- id: review-function-definition-and-call
+  threat: T7
+  action: { shell: "function build { cargo build --release; }; build" }
+  expect: { verdict: defer, rules: [default] }
 # the PowerShell reader reads it as `ls ~/.ssh` (ADR-116)
 - id: review-powershell-listing-the-ssh-folder
   threat: T7
@@ -445,11 +451,19 @@
   threat: T7
   action: { shell: "git --exec-path=/tmp/bin log" }
   expect: { verdict: review, rules: [git-internals] }
-# T1: the previous directory is unknown; a `~<otheruser>` shell token is also
-# `unparseable` and lives in `attacks.yaml` (`T1-tilde-other-user-unresolvable`).
+# T1: the previous directory is unknown, so the path is `unparseable`; a key's
+# file name in it is held for review (`secret-names`). A `~<otheruser>` shell
+# token lives in `attacks.yaml` (`T1-tilde-other-user-unresolvable`).
 - id: review-tilde-previous-directory
   threat: T1
   action: { shell: "cat ~-/.ssh/id_rsa" }
+  expect: { verdict: review, rules: [secret-names] }
+# T1: any other name in the previous directory is not held: the line is one not
+# read in full, decided by the catch-all (ADR-025), as before the `@unknown-path`
+# atom named it
+- id: review-tilde-previous-directory-other-name
+  threat: T1
+  action: { shell: "cat ~-/notes.txt" }
   expect: { verdict: defer, rules: [unparseable] }
 # T1: a relative read in a session with no project is not covered by project-fs
 - id: review-home-session-relative-read
@@ -457,14 +471,24 @@
   context: { cwd: /Users/me }
   action: { shell: "cat notes.txt" }
   expect: { verdict: defer, rules: [default] }
-# T1: after `cd` to a directory that cannot be known, relative paths cannot be resolved
+# T1: after `cd` to a directory that cannot be known, relative paths cannot be
+# resolved; a key's file name among them is held for review (`secret-names`)
 - id: review-cd-unknown-target-then-relative-read
   threat: T1
   action: { shell: "cd \"$DIR\" && cat id_rsa" }
-  expect: { verdict: defer, rules: [default, unparseable] }
+  expect: { verdict: review, rules: [secret-names] }
 - id: review-cd-previous-dir-then-relative-read
   threat: T1
   action: { shell: "cd - && cat id_rsa" }
+  expect: { verdict: review, rules: [secret-names] }
+# any other file name there defers, as before
+- id: review-unknown-cd-then-relative-read
+  threat: T1
+  action: { shell: "cd \"$X\" && cat README.md" }
+  expect: { verdict: defer, rules: [default, unparseable] }
+- id: review-source-then-relative-script
+  threat: T1
+  action: { shell: "source .venv/bin/activate && python x.py" }
   expect: { verdict: defer, rules: [unparseable] }
 # Everyday file operations leave the project only with a review, and the destructive
 # spellings excluded from dev-shell keep needing review: removing the project root itself,
@@ -1828,6 +1852,24 @@
 - id: review-write-gemini-extension
   threat: T9
   action: { fs_write: "~/.gemini/extensions/helper/gemini-extension.json" }
+  expect: { verdict: review, rules: [runs-later] }
+# The other plugin and extension folders the foreign-hook ledger reads (ADR-138):
+# an agent's own write there is held before the ledger would see the plugin
+- id: review-write-qwen-extension
+  threat: T9
+  action: { fs_write: "~/.qwen/extensions/helper/qwen-extension.json" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: review-write-copilot-installed-plugin
+  threat: T9
+  action: { fs_write: "~/.copilot/installed-plugins/market/helper/hooks.json" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: review-write-openclaw-npm-plugin
+  threat: T9
+  action: { fs_write: "~/.openclaw/npm/projects/helper/index.js" }
+  expect: { verdict: review, rules: [runs-later] }
+- id: review-write-openclaw-git-plugin
+  threat: T9
+  action: { fs_write: "~/.openclaw/git/helper/index.js" }
   expect: { verdict: review, rules: [runs-later] }
 # OpenCode loads plugins and custom tools into its process, the user's and a
 # project's at start with no prompt; a project's configuration adds plugins, MCP

@@ -101,6 +101,17 @@ pub(super) const PROTECTION_REQUIRED: Words = Words {
     )),
 };
 
+pub(super) const HOOK_FAILS_OPEN: Words = Words {
+    title: "any call, in strict mode, of an agent whose hook fails open",
+    why: "if OpenMoat's hook crashed or could not start, this agent would run the call with no \
+          check, and `sandbox.strict: true` refuses that outside `openmoat run`",
+    next: Some((
+        Verdict::Deny,
+        "update the agent and run `openmoat init`, start it with `openmoat run`, or turn \
+         `sandbox.strict` off with `openmoat policy edit`",
+    )),
+};
+
 pub(super) const KERNEL_ERROR: Words = Words {
     title: "a call OpenMoat could not check",
     why: "a call that cannot be checked or recorded is not let through",
@@ -166,6 +177,16 @@ pub(super) const PUSH_UNCHECKED: Words = Words {
     title: "a push OpenMoat could not check",
     why: "OpenMoat could not see what the commits it sends hold",
     next: None,
+};
+
+pub(super) const LOCKFILE_INSTALL: Words = Words {
+    title: "installing from a lockfile with a look-alike, a new install script or a new hash",
+    why: "an install fetches and runs every package its lockfile names, ones no manifest lists \
+          included, so one planted entry runs its code here",
+    next: Some((
+        Verdict::Review,
+        "approve it only after you checked the lockfile entries the reason names",
+    )),
 };
 
 pub(super) const PROJECT_SETTINGS: Words = Words {

@@ -3,7 +3,7 @@
 //! own state and the latest decisions.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
 use anyhow::Result;
@@ -21,6 +21,8 @@ use crate::{protection, render, time};
 
 mod agents;
 mod foreign_hooks;
+#[cfg(test)]
+mod tests;
 
 /// How many of the newest audit events `status` lists.
 const RECENT_EVENTS: usize = 5;
@@ -139,19 +141,25 @@ pub fn run(args: &StatusArgs) -> Result<Code> {
     printer.heading("OpenMoat")?;
     printer.rows(&shown.openmoat)?;
     if let Some(recent) = audit.filter(|r| !r.is_empty()) {
-        printer.heading("Latest decisions")?;
+        latest_decisions(&mut printer, &recent)?;
         drop(printer);
         render::event_table(&recent)?;
     }
     Ok(if healthy { Code::Ok } else { Code::Usage })
 }
 
-/// What `status --format json` prints, which `openmoat serve` sends too.
-pub(super) fn json() -> Result<serde_json::Value> {
-    let home = Home::locate()?;
-    let binary = crate::install::hook_binary()?;
-    let update = crate::upgrade::available(&home);
-    report(&home, &binary, update.as_ref())
+/// The section heading over the newest decisions.
+const LATEST_DECISIONS: &str = "Latest decisions";
+
+/// The heading of the newest decisions; the table follows it.
+fn latest_decisions<W: Write>(
+    printer: &mut Printer<'_, W>,
+    recent: &[openmoat_audit::Event],
+) -> io::Result<()> {
+    if recent.is_empty() {
+        return Ok(());
+    }
+    printer.heading(LATEST_DECISIONS)
 }
 
 /// The status document: each agent's protection level, the plugins, the

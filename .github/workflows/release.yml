@@ -208,6 +208,10 @@ jobs:
           path: artifacts
           merge-multiple: true
       - run: rm -f artifacts/*-dist-manifest.json
+      # The one-line installers from the tagged commit, with this release's version
+      # written in so each release's copy installs that release, and their SHA256SUMS
+      # (scripts/stamp-installers.sh): attested below and attached to the release.
+      - run: sh scripts/stamp-installers.sh "$TAG" artifacts/
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: artifacts/*
@@ -233,6 +237,8 @@ jobs:
     needs: [plan, host]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Publishes only after the release environment is approved (ADR-159).
+    environment: release
     permissions: {}
     env:
       VERSION: ${{ needs.plan.outputs.tag }}

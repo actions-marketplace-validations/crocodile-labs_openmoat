@@ -505,15 +505,38 @@ fn defer_is_no_decision_for_every_pre_tool_use_host() {
 
 /// A host that can report a mode in which nobody is asked (a permission mode
 /// the payload names, or what the guard reads, ADR-102) says why its review
-/// becomes a deny there: `unattended: review` answers such a call with no prompt.
+/// becomes a deny where no prompt reaches a person (`on_no_prompt`, or
+/// `on_pre_tool_use` for a host that never prompts), and names where its
+/// modes are documented (ADR-134). A mode whose review the host still puts
+/// to the person (Claude Code's `acceptEdits`, Qwen Code's `yolo`) is answered as
+/// any `PreToolUse`.
 #[test]
 fn every_unattended_mode_has_a_no_prompt_reason() {
-    for host in Host::ALL {
+    for host in Host::EVERY {
         let reviews = &host.spec().reviews;
-        if !reviews.unattended_modes.is_empty() || reviews.unseen.is_some() {
+        if !reviews.prompt_free_modes.is_empty() || reviews.unseen.is_some() {
             assert!(
-                reviews.on_no_prompt.is_some(),
+                reviews.on_no_prompt.or(reviews.on_pre_tool_use).is_some(),
                 "{host}: an unattended mode with no `on_no_prompt` reason"
+            );
+        }
+        assert!(
+            !reviews.modes.sources.is_empty()
+                && reviews
+                    .modes
+                    .sources
+                    .iter()
+                    .all(|s| s.starts_with("https://")),
+            "{host}: its modes name no source (ADR-134)"
+        );
+        if let Some(unseen) = &reviews.unseen {
+            assert!(
+                !unseen.env.is_empty() || !unseen.env_values.is_empty() || unseen.config.is_some(),
+                "{host}: an `unseen` that reads nothing"
+            );
+            assert!(
+                unseen.file.is_none() || unseen.config.is_some(),
+                "{host}: a file named with no setting to read in it"
             );
         }
         for mode in reviews.unattended_modes {
@@ -527,6 +550,32 @@ fn every_unattended_mode_has_a_no_prompt_reason() {
                         == 1,
                 "{host}: `{mode}` listed empty or twice"
             );
+        }
+    }
+}
+
+/// Every plugin or extension folder the ledger reads names the host's page
+/// that says code loads from it, and lies inside the configuration directory
+/// (ADR-138).
+#[test]
+fn every_code_folder_names_its_source() {
+    for host in Host::EVERY {
+        for dir in host.spec().ledger.code_dirs {
+            assert!(
+                dir.source.starts_with("https://"),
+                "{host}: {:?} names no source",
+                dir.dir
+            );
+            assert!(
+                !dir.dir.is_empty()
+                    && dir
+                        .dir
+                        .iter()
+                        .all(|p| !p.is_empty() && !p.contains(['/', '\\']) && *p != ".."),
+                "{host}: {:?} is not one name per level",
+                dir.dir
+            );
+            assert!(!dir.what.is_empty(), "{host}: a code folder says nothing");
         }
     }
 }

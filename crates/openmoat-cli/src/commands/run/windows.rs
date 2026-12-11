@@ -83,7 +83,8 @@ const ACCOUNT_WARNING: &str = "moat run: Windows preview tier, as the agent acco
 const FILTERED_NOTICE: &str = "moat run: Windows preview tier, as the agent account (ADR-129): \
      writes outside the project, the run's temp directory and --write paths, and the reads the \
      policy denies in your profile, are refused by Windows, and so is every connection and \
-     listen but the proxy's; name lookups still leave through Windows' DNS Client service";
+     listen but the proxy's; name lookups still leave through Windows' DNS Client service \
+     (95/100, ADR-135)";
 
 /// How the agent starts.
 enum Mode {
@@ -313,6 +314,9 @@ pub const TOOL_SHELL_GAP: Option<&str> =
 /// and the tier holds writes only. `--sandbox` still asks for it.
 pub const MCP_SANDBOX_BY_DEFAULT: bool = false;
 
+/// No Isolated tier here, so no VM either (ADR-146 is macOS's).
+pub const ISOLATED_IS_VM: bool = false;
+
 /// The restrictions a Windows run plans: as the agent account (ADR-129), the
 /// account, the job and the read denies, each confirmed on the agent's
 /// process before it runs, and its network filters where they were read
@@ -336,8 +340,21 @@ pub fn restrictions(
         Restriction::planned(Mechanism::JobObject, true, true),
         Restriction::planned(Mechanism::WfpNetwork, filtered, filtered),
         Restriction::planned(Mechanism::WindowsReadDeny, as_account, as_account),
+        // Nothing holds the name lookups yet (ADR-135): named, never in force.
+        Restriction::planned(Mechanism::WindowsDns, false, false),
     ]
 }
+
+/// What `sandbox.strict: true` and `require.run: full-boundary` say on
+/// Windows, where nothing holds the agent's name lookups (ADR-135): why every
+/// run is refused there, and the ways out.
+pub const LOOKUPS_GAP: Option<&str> = Some(
+    "Windows: name lookups go through Windows' DNS Client service, which sends them under its \
+     own account, so no network filter of the agent account holds them and nothing in OpenMoat \
+     does yet (ADR-135); every Windows run is refused under `sandbox.strict: true` and \
+     `require.run: full-boundary`. Start it without them, or run the agent in WSL2, where \
+     Linux's tier lets no lookup leave but through the proxy",
+);
 
 /// Whom a run with the state directory `state` starts the agent as (the
 /// agent account, ADR-129, with its network filters or without), for
@@ -354,6 +371,12 @@ pub fn agent_account(state: &Path) -> RunAs {
 /// run's proxy listens (ADR-129); `None` without one.
 pub fn proxy_ports(state: &Path) -> Option<[u16; 2]> {
     account::proxy_ports(state)
+}
+
+/// None: the developer tools' shims that load the active developer
+/// directory are macOS's (ADR-147).
+pub fn developer_dir() -> Option<std::path::PathBuf> {
+    None
 }
 
 /// None: Landlock is Linux's (ADR-082).
@@ -463,6 +486,15 @@ impl Confined {
     )]
     pub fn project_top_open(&self) -> bool {
         false
+    }
+
+    /// None: no guest here (ADR-146 is macOS's).
+    #[expect(
+        clippy::unused_self,
+        reason = "the method every platform's `Confined` has; macOS's reads itself"
+    )]
+    pub fn vm_boundary(&self) -> Option<openmoat_core::boundary::VmBoundary> {
+        None
     }
 
     /// Whom the agent starts as (ADR-129).

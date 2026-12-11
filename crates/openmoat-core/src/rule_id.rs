@@ -69,6 +69,10 @@ pub const UNGOVERNED: &str = "ungoverned";
 pub const APPROVED_SESSION: &str = "approved-session";
 /// The guard's deny for an agent below the required protection level.
 pub const PROTECTION_REQUIRED: &str = "protection-required";
+/// The guard's deny, under `sandbox.strict: true`, for every call of an agent
+/// that would run a call unchecked when its hook fails, outside `openmoat run`
+/// (ADR-149).
+pub const HOOK_FAILS_OPEN: &str = "hook-fails-open";
 /// A blocked project settings change, and its audit row.
 pub const PROJECT_SETTINGS: &str = "project-settings";
 /// The review of running code the session wrote.
@@ -81,6 +85,9 @@ pub const UNATTENDED: &str = "unattended";
 pub const CONFIG_CHANGE: &str = "config-change";
 /// A session start that issues nothing.
 pub const SESSION_START: &str = "session-start";
+/// A session end (Claude Code's `SessionEnd` hook): `openmoat proxy` refuses
+/// every credential issued to the session before it (ADR-150).
+pub const SESSION_END: &str = "session-end";
 /// Settings drift within the keys a host's spec allowlists
 /// (`integrity/relaxed.rs`).
 pub const SETTINGS_DRIFT: &str = "settings-drift";
@@ -96,6 +103,10 @@ pub const PUSH_SECRET: &str = "push-secret";
 pub const PUSH_RUNS_LATER: &str = "push-runs-later";
 /// A push OpenMoat could not check.
 pub const PUSH_UNCHECKED: &str = "push-unchecked";
+/// An install whose lockfile or requirements file holds what `policy
+/// check-diff`'s supply-chain checks report, or that could not be checked
+/// (ADR-139).
+pub const LOCKFILE_INSTALL: &str = "lockfile-install";
 
 /// A tool call denied because its MCP server's definition is not the one a
 /// person accepted.
@@ -190,6 +201,9 @@ pub const PROXY_SNI: &str = "proxy-sni";
 pub const PROXY_REQUEST: &str = "proxy-request";
 /// A destination that could not be resolved or reached.
 pub const PROXY_UPSTREAM: &str = "proxy-upstream";
+/// The weekly job's fake model API, which only a `confined-fake-model` build
+/// of the CLI lets `openmoat run`'s proxy reach (ADR-136); it only allows.
+pub const WEEKLY_FAKE_MODEL: &str = "weekly-fake-model";
 /// A connection refused because it could not be recorded.
 pub const PROXY_AUDIT: &str = "proxy-audit";
 /// A terminated tunnel refused for its TLS: a handshake that failed on either
@@ -327,16 +341,19 @@ pub const BUILTIN_RULES: &[BuiltinRule] = &[
     worded(UNGOVERNED, &words::UNGOVERNED),
     quiet(APPROVED_SESSION),
     worded(PROTECTION_REQUIRED, &words::PROTECTION_REQUIRED),
+    worded(HOOK_FAILS_OPEN, &words::HOOK_FAILS_OPEN),
     worded(PROJECT_SETTINGS, &words::PROJECT_SETTINGS),
     worded(SESSION_WRITTEN_CODE, &words::SESSION_WRITTEN_CODE),
     worded(UNATTENDED, &words::UNATTENDED),
     quiet(CONFIG_CHANGE),
     quiet(SESSION_START),
+    quiet(SESSION_END),
     quiet(SETTINGS_DRIFT),
     worded(CANARY, &words::CANARY),
     worded(PUSH_SECRET, &words::PUSH_SECRET),
     worded(PUSH_RUNS_LATER, &words::PUSH_RUNS_LATER),
     worded(PUSH_UNCHECKED, &words::PUSH_UNCHECKED),
+    worded(LOCKFILE_INSTALL, &words::LOCKFILE_INSTALL),
     worded(MCP_SERVER_CHANGED, &words::MCP_SERVER_CHANGED),
     worded(FOREIGN_HOOK, &words::FOREIGN_HOOK),
     quiet(MCP_PROXY),
@@ -374,6 +391,7 @@ pub const BUILTIN_RULES: &[BuiltinRule] = &[
     quiet(PROXY_SNI),
     quiet(PROXY_REQUEST),
     quiet(PROXY_UPSTREAM),
+    quiet(WEEKLY_FAKE_MODEL),
     quiet(PROXY_AUDIT),
     quiet(PROXY_TLS),
     quiet(PROXY_PORT),

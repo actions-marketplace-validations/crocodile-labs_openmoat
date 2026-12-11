@@ -27,7 +27,7 @@ mod boundary;
 #[cfg(any(windows, test))]
 mod command_line;
 mod env;
-mod helpers;
+pub(crate) mod helpers;
 mod hook_off;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod inherited;
@@ -86,6 +86,7 @@ use crate::sandbox::git_env;
 use crate::sandbox::kerberos;
 use crate::sandbox::landlock::abi::Kernel;
 use crate::sandbox::own_login::{self, Owner};
+use crate::sandbox::run_reads;
 use crate::sandbox::shared_temp;
 use crate::snapshot::RunSnapshots;
 use crate::taint::run::RUN_SESSION_ENV;
@@ -112,8 +113,15 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         );
     }
     let (name, rest) = args.command.split_first().context("no agent to run")?;
+    // In a guest (macOS's Isolated tier, ADR-146) the agent is the guest's
+    // own Linux program, found by name there.
+    let in_guest = platform::ISOLATED_IS_VM && Asked::of(args) == Asked::Isolate;
     // The sandbox checks the file it starts, not a link to it.
-    let program = resolve(name)?;
+    let program = if in_guest {
+        PathBuf::from(name)
+    } else {
+        resolve(name)?
+    };
     let owner = Owner::of(&name.to_string_lossy(), &path_string(&program));
     // Before anything starts: the level the policy requires of this program.
     let strict = required::check(&home, &ctx, owner, &name.to_string_lossy())?;
@@ -169,7 +177,12 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         .chain(run_temp.as_ref().map(RunTemp::path))
         .chain(args.writes.iter().map(|w| resolved(w)))
         .collect();
-    let tool_shell = tool_shell::prepare(agent_host, &write_roots)?;
+    // The wrapper is a link to this macOS binary, which a guest cannot run.
+    let tool_shell = if in_guest {
+        None
+    } else {
+        tool_shell::prepare(agent_host, &write_roots)?
+    };
     if let Some(notice) = tool_shell::off_notice(agent_host, tool_shell.as_ref()) {
         eprintln!("{notice}");
     }
@@ -193,6 +206,11 @@ pub fn run(args: &RunArgs) -> Result<Code> {
     if run_temp.is_some() {
         shared_temp::for_run(&mut sandboxed, cfg!(target_os = "macos"));
     }
+    // What the agent reads to start, and the developer tools' own directory
+    // (ADR-147); a guest has its own tools.
+    let tools = platform::developer_dir().filter(|_| !in_guest);
+    let user = crate::home::user_home()?;
+    run_reads::for_run(&mut sandboxed, &home, (agent_host, tools), &user)?;
     let mut agent = if tier.isolated() {
         platform::isolate(&sandboxed, &ctx, grants, &program, state).map_err(|error| {
             match isolation::failed_default(&tier, strict.is_some()) {
@@ -246,7 +264,9 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         port: Some(port),
         project_top_open: agent.project_top_open(),
         agent_account: agent.agent_account(),
+        vm: agent.vm_boundary(),
     });
+    boundary::refuse_lookups(strict.as_deref(), &record)?;
     boundary::refuse_incomplete(strict_score, &record)?;
     let cwd = ctx.cwd.clone();
     // Outside the sandbox, before the agent starts (ADR-085).
@@ -285,10 +305,8 @@ pub fn run(args: &RunArgs) -> Result<Code> {
         agent.command().env(var, url.as_str());
     }
     agent.command().env(RUN_SESSION_ENV, &run_session);
-    agent
-        .command()
-        .env(guard_relay::SOCKET_ENV, listener_addr.to_string())
-        .env(guard_relay::TOKEN_ENV, guard_token.as_str());
+    let socket = listener_addr.to_string();
+    guard_relay::give(agent.command(), agent_host, (&socket, &guard_token));
     if let Some(wrapper) = &tool_shell {
         wrapper.apply(agent.command());
     }
@@ -337,6 +355,12 @@ pub fn run(args: &RunArgs) -> Result<Code> {
 /// the Landlock rules and seccomp filter, and start the agent.
 pub fn inside(args: &IsolatedArgs) -> Result<Code> {
     platform::inside(args)
+}
+
+/// `openmoat vm-init` in a Linux guest of macOS's Isolated tier (ADR-146).
+#[cfg(target_os = "linux")]
+pub fn guest_init() -> Result<Code> {
+    linux::guest::init()
 }
 
 /// When this process was started as a run's tool-shell wrapper (ADR-075), the
@@ -415,15 +439,10 @@ fn planned_environment(
     let git = git_env::add(&|var| std::env::var(var).ok())?;
     let own: Vec<String> = PROXY_VARS
         .iter()
-        .chain(&[
-            "NO_PROXY",
-            "no_proxy",
-            temp::TMPDIR,
-            RUN_SESSION_ENV,
-            guard_relay::SOCKET_ENV,
-            guard_relay::TOKEN_ENV,
-        ])
+        .chain(&["NO_PROXY", "no_proxy", temp::TMPDIR, RUN_SESSION_ENV])
         .map(|name| (*name).to_owned())
+        .chain(guard_relay::names_for(host, guard_relay::SOCKET_ENV))
+        .chain(guard_relay::names_for(host, guard_relay::TOKEN_ENV))
         .chain(git.into_iter().map(|(name, _)| name))
         .chain(
             package_release_age(policy, project)
@@ -553,7 +572,8 @@ pub fn withheld_line(names: &[OsString], policy: &Policy, strict: Option<&str>) 
 /// What this system lacks for the run's full boundary (ADR-077): no sandbox at
 /// all, or on Linux the Isolated tier (ADR-080) or a network of the agent's
 /// own, which on Windows the agent account's network filters of the state
-/// directory `state` hold (ADR-129); `None` when it has all of it.
+/// directory `state` hold (ADR-129) but for the name lookups nothing holds
+/// there yet (ADR-135); `None` when it has all of it.
 pub fn full_boundary_gap(state: &Path) -> Option<String> {
     let filtered = platform::agent_account(state) == crate::agent_account::RunAs::Filtered;
     platform::unavailable()
@@ -562,6 +582,7 @@ pub fn full_boundary_gap(state: &Path) -> Option<String> {
             Offered::Not | Offered::Available => None,
         })
         .or_else(|| (!filtered).then(platform::no_network_namespace).flatten())
+        .or_else(|| platform::LOOKUPS_GAP.map(str::to_owned))
 }
 
 /// `openmoat doctor`'s row for the tier a plain `openmoat run` starts here,

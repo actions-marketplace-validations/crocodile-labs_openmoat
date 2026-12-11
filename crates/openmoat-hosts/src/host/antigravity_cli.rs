@@ -74,9 +74,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         defer_is_review_on_no_prompt: false,
         unseen: Some(Unseen {
             env: &[],
+            env_values: &[],
             file: Some("settings.json"),
-            config: settings::approves_unseen,
+            config: Some(settings::approves_unseen),
         }),
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "`--dangerously-skip-permissions`, a flag of one run, which approves \
+                        its requests unseen (a review included)",
+            sources: &[
+                "https://antigravity.google/docs/permissions/",
+                "https://antigravity.google/docs/cli/reference",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when the hook cannot start or exits non-zero without \
@@ -161,6 +172,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &crate::contract::SinglePrefixed,
         call_ids: None,
         auto_start: None,
+        // `serverUrl` (or `url`) is Streamable HTTP; the older SSE transport
+        // and Gemini CLI's `httpUrl` are not read.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[
+                ("serverUrl", crate::contract::McpTransport::StreamableHttp),
+                ("url", crate::contract::McpTransport::StreamableHttp),
+            ],
+            kind_key: "type",
+            kinds: &[],
+            kind_required: false,
+            remote_keys: &["headers"],
+            stdio_kind: None,
+            source: "https://antigravity.google/docs/mcp",
+        }),
     }),
     // `<workspace>/.agents/` holds a project's hooks, MCP servers and plugins.
     project_settings: Some(ProjectSettingsSpec {
@@ -183,11 +208,14 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     tool_token: crate::ToolToken::NotWithheld {
         why: "its documentation does not say how tool commands and hooks start",
     },
-    // What its MCP page says the CLI writes; `agy` itself was not run (ADR-076).
-    run: crate::RunFacts::Known {
-        program: "agy",
-        args: &[],
-        writes: &[crate::RunWrite::Home(".gemini/antigravity-cli")],
+    // The real `agy` listens on a loopback port the kernel picks
+    // (`listen tcp 127.0.0.1:0`) for itself before it starts, and stops when
+    // that is refused. `openmoat run` lets no bind through but `--listen`'s one
+    // fixed port, and neither sandbox can hold a bind to port 0 to loopback
+    // alone, so no command is offered (ADR-147).
+    run: crate::RunFacts::Unknown {
+        why: "it listens on a loopback port of its own choosing, which `openmoat run` refuses \
+              (ADR-147)",
     },
     weekly: weekly::WEEKLY,
     hook_off: hook_off::HOOK_OFF,

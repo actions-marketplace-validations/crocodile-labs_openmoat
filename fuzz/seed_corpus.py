@@ -4,9 +4,12 @@
 decide_shell and literal_pattern start from every shell command in the
 conformance fixtures; host_payload from the golden host payloads; policy_parse
 from the default policy; proxy_parse from a few request heads and a
-ClientHello; repo_policy_merge from the conformance fixtures' repository
+ClientHello; tunnel_exchange from requests and answers inside a decrypted
+tunnel; repo_policy_merge from the conformance fixtures' repository
 policies; check_diff_parse from check-diff's test diffs; mcp_relay_framing
-from host and server message scripts. Run from the repository root:
+from host and server message scripts; protocol_messages from the Cloud
+protocol's examples and conformance commands; api_request from request
+heads to `openmoat serve`. Run from the repository root:
 
     python3 fuzz/seed_corpus.py
 """
@@ -23,7 +26,7 @@ CORPUS = os.path.join(ROOT, "fuzz", "corpus")
 def write(target: str, data: bytes) -> None:
     directory = os.path.join(CORPUS, target)
     os.makedirs(directory, exist_ok=True)
-    with open(os.path.join(directory, hashlib.sha1(data).hexdigest()), "wb") as f:
+    with open(os.path.join(directory, hashlib.sha256(data).hexdigest()), "wb") as f:
         f.write(data)
 
 
@@ -171,4 +174,108 @@ for script in [
     + S + b'{"jsonrpc":"2.0","id":7,"result":{}}\n',
 ]:
     write("mcp_relay_framing", script)
+
+# tunnel_exchange: a flags byte (1 the request rule, 2 the taint), the agent's
+# bytes' length (two bytes, big-endian), the agent's bytes, the host's answer
+# (openmoat_proxy::fuzzing::split). The cases of crates/openmoat-proxy/src/fuzzing/tests.rs.
+TUNNEL_HOST = b"owner.test"
+OWN = b"moat-secret:gh:placeholder"
+OTHER = b"fake-other-brokered-91c0e2b7a4"
+OK = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\nok"
+
+
+def tunnel(flags: int, client: bytes, upstream: bytes) -> bytes:
+    return bytes([flags]) + len(client).to_bytes(2, "big") + client + upstream
+
+
+def tunnel_get(path: bytes, host: bytes = TUNNEL_HOST) -> bytes:
+    return b"GET " + path + b" HTTP/1.1\r\nHost: " + host + b"\r\nAuthorization: Bearer " + OWN + b"\r\n\r\n"
+
+
+for flags, client, upstream in [
+    (0, tunnel_get(b"/repos/o/r"), OK),
+    (0, tunnel_get(b"/repos/o/r", b"other.test"), OK),
+    (0, tunnel_get(b"/repos/o/r") + tunnel_get(b"/user/keys"), OK),
+    (0, b"POST /repos/o/r/issues HTTP/1.1\r\nHost: owner.test\r\nTransfer-Encoding: chunked\r\n\r\n"
+        b"9\r\n" + OTHER[:9] + b"\r\n15\r\n" + OTHER[9:] + b"\r\n0\r\n\r\n", OK),
+    (0, b"POST /repos/o/r/issues HTTP/1.1\r\nHost: owner.test\r\nContent-Length: 2\r\n"
+        b"Expect: 100-continue\r\n\r\n{}", OK),
+    (0, tunnel_get(b"/repos/o/r"), b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+        b"5\r\nfake-\r\n1d\r\ntls-brokered-3f9a8c21d7e46b05\r\n0\r\n\r\n"),
+    (0, tunnel_get(b"/repos/o/r"), b"HTTP/1.1 100 Continue\r\n\r\n" + OK),
+    (1, b"POST /repos/o/r/pulls HTTP/1.1\r\nHost: owner.test\r\nContent-Length: 2\r\n\r\n{}", OK),
+    (2, b"POST /repos/o/r/issues HTTP/1.1\r\nHost: owner.test\r\nContent-Length: 2\r\n\r\n{}", OK),
+    (3, tunnel_get(b"/repos/o/r/../../user"), OK),
+]:
+    write("tunnel_exchange", tunnel(flags, client, upstream))
+
+# protocol_messages: the first byte picks the message a machine reads from
+# Cloud, as the target does; the bodies are the protocol's own examples.
+PROTOCOL_PICKS = {
+    "approval-answer": 0,
+    "team-bundle-descriptor": 1,
+    "enrol-started": 2,
+    "enrol-poll-result": 3,
+    "witness-response": 4,
+    "witness-request": 4,
+}
+EXAMPLES = os.path.join(ROOT, "spec", "protocol", "v1", "examples")
+for path in sorted(glob.glob(os.path.join(EXAMPLES, "*"))):
+    pick = PROTOCOL_PICKS.get(os.path.basename(path).split(".")[0])
+    if pick is not None:
+        with open(path, "rb") as f:
+            write("protocol_messages", bytes([pick]) + f.read())
+for command in commands[:50]:
+    write("protocol_messages", bytes([5]) + command)
+
+# cloud_client: the sign-in's answers (picks 0 and 1), what a Cloud reads
+# (picks 3, 4, 5), and `share:` lists (pick 2; its high bit turns share_names on).
+CLOUD_PICKS = {
+    "enrol-started": 0,
+    "enrol-poll-result": 1,
+    "enrol-start": 3,
+    "enrol-poll": 4,
+    "machine-leave": 5,
+}
+for path in sorted(glob.glob(os.path.join(EXAMPLES, "*.json"))):
+    pick = CLOUD_PICKS.get(os.path.basename(path).split(".")[0])
+    if pick is not None:
+        with open(path, "rb") as f:
+            write("cloud_client", bytes([pick]) + f.read())
+for flags, share in [
+    (2, b""),
+    (2, b"sessions,taint,usage"),
+    (0x82, b"identities"),
+    (0x82, b"usage"),
+    (2, b"team,team"),
+    (2, b"sessions,taint,usage,identities,team,local_state,check_diff"),
+]:
+    write("cloud_client", bytes([flags]) + share)
+
+# api_request: request heads to `openmoat serve`, with and without a bearer value,
+# from this server and from another site, on each endpoint. The bearer value is a
+# fixed, made-up sample of the right length, not a credential.
+SAMPLE_BEARER = b"ab" * 32
+for target in [
+    b"/",
+    b"/sessions/abc",
+    b"/assets/index-1a2b.js",
+    b"/api/v1/inbox",
+    b"/api/v1/findings?view=all&type=secrets",
+    b"/api/v1/analytics?range=30d",
+    b"/api/v1/machines?search=a%20b&protection=none",
+    b"/api/v1/machines/local",
+    b"/api/v1/sessions/" + b"a" * 64,
+    b"/api/v1/decisions?verdicts=deny,review&tools=file&cursor=9&limit=5",
+    b"/api/v1/decisions?after=3",
+    b"/api/v1/search?q=secret",
+]:
+    for headers in [
+        b"Host: 127.0.0.1:41234\r\nAuthorization: Bearer " + SAMPLE_BEARER + b"\r\n",
+        b"Host: 127.0.0.1:41234\r\n",
+        b"Host: evil.example:41234\r\nAuthorization: Bearer " + SAMPLE_BEARER + b"\r\n",
+        b"Host: localhost:41234\r\nOrigin: http://evil.example\r\nAuthorization: Bearer "
+        + SAMPLE_BEARER + b"\r\n",
+    ]:
+        write("api_request", b"GET " + target + b" HTTP/1.1\r\n" + headers + b"\r\n")
 print(f"seeded {len(commands)} commands and {len(repo_policies)} repository policies")

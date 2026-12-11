@@ -82,6 +82,16 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     display_name: "Cline CLI",
     reviews: Reviews {
         on_pre_tool_use: Some("Cline's hooks cannot prompt (Cline ignores a hook's `review` field)"),
+        // The payload names no approval mode. Every review is a deny.
+        modes: crate::Modes {
+            payload: None,
+            not_shown: "`--auto-approve`, on by default, so a call OpenMoat defers usually runs \
+                        unasked whether or not a person watches; `--yolo` runs no hooks at all",
+            sources: &[
+                "https://github.com/cline/cline/blob/cli-v3.0.74/sdk/packages/core/src/hooks/hook-file-hooks.ts",
+            ],
+            refusal: None,
+        },
         ..Reviews::BASE
     },
     on_hook_failure: "blocks the call when `openmoat` is missing, crashes or answers nothing \
@@ -163,6 +173,20 @@ pub(crate) static SPEC: HostSpec = HostSpec {
         tool_names: &mcp::Spelled,
         call_ids: None,
         auto_start: None,
+        // `type: streamableHttp` or `sse` with a `url`; a `url` with no
+        // `type` is the older SSE transport. A stdio server has no `type`.
+        remote: Some(crate::contract::McpRemoteForm {
+            url_keys: &[("url", crate::contract::McpTransport::Sse)],
+            kind_key: "type",
+            kinds: &[
+                ("streamableHttp", crate::contract::McpTransport::StreamableHttp),
+                ("sse", crate::contract::McpTransport::Sse),
+            ],
+            kind_required: false,
+            remote_keys: &["headers"],
+            stdio_kind: None,
+            source: "https://docs.cline.bot/mcp/configuring-mcp-servers",
+        }),
     }),
     protect: protect::PROTECT,
     process: protect::PROCESS,
@@ -190,11 +214,13 @@ pub(crate) static SPEC: HostSpec = HostSpec {
     tool_token: crate::ToolToken::NotWithheld {
         why: "Cline starts tool commands with `/bin/bash` and the CLI has no setting for it",
     },
-    // `~/.cline` holds all its state, its configuration page says (ADR-076).
-    run: crate::RunFacts::Known {
-        program: "cline",
-        args: &[],
-        writes: &[crate::RunWrite::ConfigDir],
+    // `~/.cline` holds all its state, its configuration page says (ADR-076),
+    // and `openmoat run --write ~/.cline -- cline` was the command offered.
+    // The real CLI, a Bun single-file executable, stopped before any output
+    // under it on Linux and macOS in the weekly job; until the cause is
+    // proven and fixed no command is offered (ADR-147).
+    run: crate::RunFacts::Unknown {
+        why: "its Bun single-file build stops at start under `openmoat run` (ADR-147)",
     },
     run_env: &["CLINE_DATA_DIR"],
     weekly: weekly::WEEKLY,

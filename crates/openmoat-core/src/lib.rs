@@ -69,6 +69,10 @@ pub use engine::{
     CompiledPolicy, DATA_FLOW_ATOM, EvalContext, Label as TaintLabel, STAGING_ATOM,
     Secret as TaintSecret, Staging, Taint, UntrustedKind, evaluate,
 };
+// Public only for tests that compare when globs are built (ADR-132); not a
+// stable API.
+#[doc(hidden)]
+pub use engine::GlobBuilds;
 pub use host::{
     MAX_DNS_LABEL_LEN, MAX_DNS_NAME_LEN, file_url_path, malformed_port_pattern, port_pattern,
 };
@@ -80,6 +84,7 @@ pub use injection::{
 pub use kind::{Kind, UnknownKind};
 pub use packages::Ecosystem;
 pub use patch::{Replayed as PatchReplayed, replay as patch_replay, writes as patch_writes};
+pub use paths::glob_literal;
 pub use paths::resolve as resolve_path;
 pub use pattern::literal_shell_pattern;
 pub use policy::{
@@ -107,6 +112,7 @@ pub mod mint {
     };
 }
 pub use shell::cwd::leaves_unknown_directory;
+pub use shell::installs::locked::{LockInstall, Reads as LockReads};
 pub use shell::installs::package_atoms;
 pub use shell::powershell::{POWERSHELL, is_powershell};
 pub use shell::push::Push;

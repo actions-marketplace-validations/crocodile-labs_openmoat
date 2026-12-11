@@ -24,7 +24,8 @@ git config core.hooksPath .githooks        # runs the quality gate before every 
 scripts/ci/quality-gate.sh                 # fmt, clippy -D warnings, tests: what CI runs
 ```
 
-Rust 1.99 (pinned in `rust-toolchain.toml`). No other tooling is required.
+Rust 1.99 (pinned in `rust-toolchain.toml`). No other tooling is required for the Rust
+crates; the JavaScript packages need Node and pnpm ("JavaScript packages" below).
 
 ## Toolchain and MSRV
 
@@ -72,8 +73,11 @@ is pushed to `main` directly.
 | Job | Runner | What it does |
 |---|---|---|
 | `changes` | `ubuntu-latest` | `code=false` when a pull request changes documentation only (`*.md`, `docs/**`, `LICENSE*`, `changelog.d/**`); `true` on a push, a run by hand and any error |
-| `lint` | `ubuntu-latest` | `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` |
+| `facts` | `ubuntu-latest` | always, documentation-only pull requests included; Python only: `scripts/ci/check-versions.py`, `scripts/changelog-check.py`, `scripts/ci/check-facts.py`, and the tests of `check-facts.py` and `dco-check.py` (ADR-160) |
+| `dco` | `ubuntu-latest` | on a pull request: `scripts/ci/dco-check.py`, every commit has a `Signed-off-by:` matching its author ("Developer Certificate of Origin" below); no secrets |
+| `lint` | `ubuntu-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`; planned, once each has run clean on this repository: `cargo deny check` (`deny.toml`) and `zizmor --min-severity medium .github/workflows` |
 | `test` | `ubuntu-latest`, `macos-15`, `windows-latest` | `cargo test --workspace --all-features --locked`; Linux installs bubblewrap first |
+| `js` | `ubuntu-latest` | `pnpm install --frozen-lockfile` and `pnpm -w check`, when a pull request changes `packages/**`, `apps/**`, `spec/facts/**`, the root `package.json`, `pnpm-*` or `turbo.json`; always on a push and a run by hand |
 | `required` | `ubuntu-latest` | fails when any job above failed or was cancelled; a skipped job is fine |
 
 A documentation-only pull request skips `lint` and `test`; every push to `main` runs
@@ -89,8 +93,10 @@ Not required: `codeql.yml` (CodeQL), `latest-agents.yml` (weekly, below) and
 ## Pull requests
 
 The PR body must have non-empty **Testing** and **Security impact** sections. CODEOWNERS
-requests the maintainer's review on the paths it lists; with one maintainer it is not
-enforced by the ruleset (two-maintainer review is a v1.0 item). Squash-merge; the PR
+requests a review from the team that owns each path it lists (`maintainers`,
+`security-owners`, `protocol-owners`, `release-owners`; GOVERNANCE.md "Roles"); the
+`main` ruleset requires that review (ADR-159), and two approvals on the security paths
+once there is a second maintainer. Squash-merge; the PR
 title becomes the commit subject and the **Release note** line feeds `CHANGELOG.md`.
 
 Release tags (`v*`) can only be created, moved or deleted by repository admins (the
@@ -106,6 +112,36 @@ are submitting, you ran the quality gate, the Testing and Security impact sectio
 true, and you can answer review questions about it. Keep PR descriptions the size a
 reviewer can read; a generated wall of text is a reason to ask for a rewrite, not a merit.
 `AGENTS.md` is written for coding agents as much as for people; point your tool at it.
+
+The one rule that is about people, not tools: the sign-off below is a person's. A
+commit written with an AI tool is signed off by the human who submits it, and that
+sign-off is their certification of the whole commit. A tool never adds a
+`Signed-off-by:` line in its own name.
+
+## Developer Certificate of Origin
+
+Every commit in a pull request carries a sign-off: a last line
+`Signed-off-by: Your Name <you@example.com>` with the same name and e-mail as the
+commit's author. It says you agree to the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/): you wrote the
+change, or otherwise have the right to submit it under this project's licences. It is a
+line in each commit, not an agreement to sign, and there is no contributor licence
+agreement (CLA). Why: the project never needs to relicense your work, and the sign-off
+records, commit by commit, that it may be used under MIT OR Apache-2.0 (ADR-151 §5,
+ADR-159).
+
+```bash
+git commit -s -m "fix(cli): …"          # adds the line from your git user.name and user.email
+git rebase --signoff main               # adds it to every commit of a branch you already made
+git push --force-with-lease             # then update your pull request
+```
+
+A check on every pull request fails when a commit has no sign-off matching its author,
+and names the commits. Squash-merging keeps the sign-offs in the merged commit's body.
+Dependabot's dependency updates are the one exception: the certificate is a person's, so
+a commit is exempt when the pull request was opened by Dependabot and the commit's author
+is Dependabot's own account. Naming Dependabot as a commit's author in your own pull
+request does not exempt it.
 
 ## Conventions
 
@@ -124,7 +160,7 @@ reviewer can read; a generated wall of text is a reason to ask for a rewrite, no
 - Comments explain *why*. Code says *what*.
 - A new dependency needs a sentence in the PR on why the standard library or an
   existing dependency does not cover it. `cargo deny check` (`deny.toml`) checks licences
-  and advisories.
+  and advisories; run it locally until it joins the `lint` job (planned, ADR-159).
 - Workflows pin every action to a commit SHA, check out with `persist-credentials: false`,
   pass expressions to `run:` blocks through `env:`, and give tokens only the permissions
   they use.
@@ -152,6 +188,27 @@ block, and the release folds the files in.
   version's range (`[0.2.0]: …/compare/v0.1.1...v0.2.0`, `[Unreleased]: …/compare/v0.2.0...HEAD`).
 
 Entries of releases up to 0.2.0 predate this rule and stay as they are.
+
+## Facts (`spec/facts/`)
+
+A value more than one file needs (the agent list and count, the release, the commands
+and flags, the policy's rule ids, the product's name and domains, the local API's error
+codes) has one source and one JSON file under `spec/facts/` that every other reader
+imports or is tested against (ADR-160). Never copy a value by hand.
+
+| File | Source | After changing the source |
+|---|---|---|
+| `hosts.json` | the host specs | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-hosts --test facts` |
+| `rules.json` | the default policy, the built-in rules, `policy check-diff`'s checks | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat-core --test facts` |
+| `cli.json`, `release.json` | the clap grammar; the version and its CHANGELOG date | `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat --bin openmoat facts` |
+| `brand.json`, `errors.json` | themselves (edit by hand) | change `cloud::DEFAULT_API`, `openmoat-api`'s `ApiError` or the console's error kinds with them; their tests fail otherwise |
+
+The JavaScript packages import them as `@openmoat/facts/<file>.json`.
+`python3 scripts/ci/check-facts.py` fails on a hand copy in Markdown, TypeScript or
+Astro: a wrong agent count, an `openmoat` command or flag that does not exist, an
+`openmoat.dev` address in code, an unknown rule id in the console. A line that must name
+something else on purpose (an upgrade note about a removed command) ends with
+`<!-- check-facts: ignore -->`.
 
 ## Checks beyond the Rust gate
 
@@ -183,6 +240,51 @@ for its host and for `openmoat guard` (`tests/js_plugins/`). It is part of the t
 skips, saying so, when `node` is not on `PATH`. The plugins start with `// @ts-check`
 (`crates/openmoat-hosts/jsconfig.json`); describe a host's objects with JSDoc types
 rather than `any`, and keep the plugins free of dependencies.
+
+## JavaScript packages
+
+The JavaScript packages are one [pnpm](https://pnpm.io) workspace beside the Cargo
+workspace (ADR-151): `pnpm-workspace.yaml` lists `packages/*`, `apps/*` and `sdk/js`,
+and [Turborepo](https://turborepo.com) (`turbo.json`) runs each package's `build` and
+`check` scripts in dependency order, skipping a package whose files have not changed
+since its last run.
+
+| Package | What it is |
+|---|---|
+| `packages/ui` | `@openmoat/ui`, the design system: tokens, class-based components with short class names (`.btn`, `.card`, `.pill`), three DOM controls, a gallery page ([its README](packages/ui/README.md)) |
+| `packages/console` | `@openmoat/console`, the console's shell and shared screens for `openmoat serve` and OpenMoat Cloud, on one `ConsoleData` interface. `pnpm --filter @openmoat/console dev` runs it on sample data, in either mode, to see every screen and state. Its `build` also writes `dist-local/`, the local console's page (`local/`), which `crates/openmoat-api` embeds in the `openmoat` binary |
+| `sdk/js` | `@openmoat/sdk`, the JavaScript SDK; built and tested by `scripts/ci/sdk-js.sh` and published by `release.yml` with npm, as before the workspace |
+
+You need Node 22.22 or later (the console's router and test runner need it; CI uses
+Node 24) and the pnpm version the root `package.json` pins in
+`packageManager` (`corepack enable` installs it, or `npm install -g pnpm@<that version>`).
+Then, from the repository root:
+
+```bash
+pnpm install --frozen-lockfile   # the versions in pnpm-lock.yaml, nothing newer
+pnpm -w check                    # every package's checks, through Turborepo
+pnpm -w build                    # every package's build: the console's library and its local page
+```
+
+**The local console in a build from source.** `openmoat serve` serves the console that
+`crates/openmoat-api/build.rs` embedded when `openmoat` was built: the files of
+`packages/console/dist-local` (or of the folder `OPENMOAT_CONSOLE_DIST` names). Run
+`pnpm --filter @openmoat/console build` before `cargo build` to get it; without it the
+link shows a page that says so, and the API works as usual. To change what the API
+answers, change the Rust types in `crates/openmoat-api/src/model/` and the TypeScript
+shapes in `packages/console/src/data/types.ts` together, then regenerate the committed
+OpenAPI document:
+
+```bash
+OPENMOAT_WRITE_OPENAPI=1 cargo test -p openmoat-api openapi
+```
+
+Run `pnpm -w check` before pushing a change under `packages/`, `apps/`, the root
+`package.json`, `pnpm-*` or `turbo.json`. A new dependency is pinned to an exact version
+and goes in `pnpm-lock.yaml` in the same pull request, at a version published at least
+two weeks before. The packages so far have no dependency of their own at run time: the
+console's React, React Router and TanStack Query are peer dependencies its host provides,
+and its build, lint and test tools are development dependencies.
 
 ## Testing with real agents
 
@@ -283,7 +385,12 @@ and a `pip` that only prints. The temporary directory is kept so you can inspect
 `decide_shell` (any command line through the lexer, classifier and engine),
 `policy_parse` (any policy file), `host_payload` (any hook payload, every host),
 `literal_pattern` (`openmoat allow --always` must produce a rule that lints and matches its
-command), `proxy_parse` (any request head or TLS `ClientHello` `openmoat proxy` reads) and
+command), `proxy_parse` (any request head or TLS `ClientHello` `openmoat proxy` reads),
+`tunnel_exchange` (any request and answer inside a tunnel the proxy decrypts, through the
+proxy's own plaintext exchange, `openmoat_proxy::fuzzing`: the head and its `Host` against
+the CONNECT host, the leak check, the request and `allow` rules, chunked bodies, one
+request per tunnel, and the answer's search for brokered values; TLS itself is rustls's
+and not fuzzed there) and
 `openclaw_json5` (any `openclaw.json`: the CLI's JSON5 reader, compiled from
 `crates/openmoat-cli/src/json5.rs`), `repo_policy_merge` (any repository
 `.moat/policy.yaml` merged into the default policy: untrusted it never weakens a verdict
@@ -291,9 +398,16 @@ of a fixed probe set, trusted it never allows what a deny rule denies),
 `mcp_relay_framing` (any lines the agent host and an MCP server send `openmoat mcp proxy`,
 through the relay's own line reader: what it passes on is one well-formed message per
 line, and a server's response reaches the host only when it answers a request the host
-is waiting for) and `check_diff_parse` (any unified diff `openmoat policy check-diff`
+is waiting for), `check_diff_parse` (any unified diff `openmoat policy check-diff`
 reads: the paths it reports come from the input, and a diff cut off inside a hunk is an
-error). `openclaw_json5`, `mcp_relay_framing` and `check_diff_parse` compile the CLI's
+error) and `protocol_messages` (any message a machine reads from OpenMoat Cloud, ADR-152:
+an approval answer, a team bundle descriptor, the enrolment answers and the witness
+text, read version first, never panic, and what reads writes back to the same value; a
+metadata-only event built from fuzzed text holds no string but hashes, ids and enums),
+`cloud_client` (what `openmoat cloud enrol` reads during the sign-in, version first,
+and any `share:` list of a Cloud sink, ADR-153: a list that parses names only known
+groups, each once, and a batch limited to it keeps each v1.1 addition only when its
+group is on). `openclaw_json5`, `mcp_relay_framing` and `check_diff_parse` compile the CLI's
 own files through `#[path]`, since `moat` is a binary crate; `mcp_relay_framing`
 replaces only the relay's pin store (`mcp/tools.rs`, which reads files) with a small
 stand-in in the target, so it fuzzes framing and routing, not pin storage. Seeds live in
@@ -314,14 +428,15 @@ unit test or fixture next to the fix.
 `.github/workflows/release.yml` is driven by [dist](https://axodotdev.github.io/cargo-dist/)
 (config in `dist-workspace.toml`). A `v*` tag builds the seven targets, writes the shell and
 PowerShell installers, the Homebrew formula and `sha256.sum`, attests every file, creates
-the GitHub release, pushes `Formula/openmoat.rb` to `crocodile-labs/homebrew-tap` and, after a maintainer
-approves the `release` environment, publishes the crates to crates.io. Pull requests that
+the GitHub release and, after a release owner approves the `release` environment, pushes
+`Formula/openmoat.rb` to `crocodile-labs/homebrew-tap` and publishes the crates to
+crates.io (the tap's token is read only inside that environment, ADR-159). Pull requests that
 touch the manifests or the workflow run `dist plan` only. Running the workflow by hand
 (Actions → release → Run workflow) is a dry run: it builds every target and publishes nothing.
 
 1. Dry-run the workflow on `main` if the build changed since the last release.
 2. In a PR (`build: release vX.Y.Z`): bump `version` in `[workspace.package]` and
-   the five `openmoat-*` entries of `[workspace.dependencies]` in `Cargo.toml` and the
+   the six `openmoat-*` entries of `[workspace.dependencies]` in `Cargo.toml` and the
    `version` of `sdk/js/package.json` (the JavaScript SDK, ADR-046), run
    `cargo check` to update `Cargo.lock` (and `fuzz/Cargo.lock`), fold the fragments with
    `python3 scripts/changelog-assemble.py`, move the `[Unreleased]`
@@ -331,14 +446,19 @@ touch the manifests or the workflow run `dist plan` only. Running the workflow b
    (the "The latest release is" lines; the install commands carry no version). The
    release fails without that CHANGELOG section; its text becomes the release notes,
    after a line saying what the operating system does and does not enforce (ADR-013).
-   Run `python3 scripts/ci/check-versions.py`: it fails until the manifests, `sdk/js/package.json`, both lockfiles, the README and ROADMAP "The latest
+   Regenerate `spec/facts/release.json` with
+   `OPENMOAT_WRITE_FACTS=1 cargo test -p openmoat --bin openmoat facts` (ADR-160).
+   Run `python3 scripts/ci/check-versions.py`: it fails until the manifests, `sdk/js/package.json`, both lockfiles, `spec/facts/release.json`, the README and ROADMAP "The latest
    release is" lines and the CHANGELOG headings agree.
 3. After the merge, tag the merge commit: `git tag -s vX.Y.Z -m vX.Y.Z`
    and `git push origin vX.Y.Z`.
 4. Check the GitHub release and the tap commit, then approve the `release` environment in
-   the workflow run; `publish-crates` publishes openmoat-core, then openmoat-hosts,
-   openmoat-audit and openmoat-proxy, then openmoat. `cargo publish --workspace` includes
-   openmoat-sdk; its first publish is manual, like the others' was (below).
+   the workflow run; `publish-crates` publishes openmoat-core, then openmoat-protocol,
+   then openmoat-hosts, openmoat-audit and openmoat-proxy, then openmoat. `cargo publish
+   --workspace` includes openmoat-sdk and openmoat-protocol. Each one's first publish is
+   manual, as the others' was (below), because trusted publishing can only be set up for
+   a crate that already exists on crates.io: the first release after openmoat-protocol
+   joined the workspace needs it published by hand before `publish-crates` can succeed.
 5. The JavaScript SDK is published by a maintainer, by hand, from the tagged commit:
    `scripts/ci/sdk-js.sh` (it builds `sdk/js/dist/openmoat.wasm` and runs every test),
    compare the printed SHA-256 with the CI job's, then `npm publish --access public` in
@@ -356,14 +476,15 @@ for a crate that exists. Reject the `release` deployment in the workflow run, th
    git checkout vX.Y.Z
    cargo login                                   # paste the token
    cargo publish --locked --workspace --dry-run
-   cargo publish --locked --workspace            # openmoat-core, then openmoat-hosts,
-                                                 # openmoat-audit, openmoat-proxy and
-                                                 # openmoat-sdk, then openmoat
+   cargo publish --locked --workspace            # openmoat-core, then openmoat-protocol,
+                                                 # then openmoat-hosts, openmoat-audit,
+                                                 # openmoat-proxy and openmoat-sdk,
+                                                 # then openmoat
    ```
 
    If it stops halfway, publish the rest one by one in that order with
    `cargo publish --locked -p <crate>`; a published version cannot be replaced.
-3. For each of the six published crates (`openmoat-wasm` is `publish = false`), open
+3. For each of the seven published crates (`openmoat-wasm` is `publish = false`), open
    Settings → Trusted Publishing on crates.io and add a
    GitHub publisher: owner `crocodile-labs`, repository `openmoat`, workflow `release.yml`,
    environment `release`.
@@ -379,8 +500,9 @@ token with contents write on `crocodile-labs/homebrew-tap` only (the tap needs o
 ## API changes
 
 `openmoat-core`, `openmoat-hosts`, `openmoat-audit` and `openmoat-proxy` are published
-libraries, and `openmoat-sdk` joins them with its first release (ADR-046 is its
-stability contract). While the version is 0.x, a breaking change to their public API needs a minor
+libraries, and `openmoat-sdk` (ADR-046 is its stability contract) and
+`openmoat-protocol` (ADR-152: its messages change only additively within a major
+version) join them with their first release. While the version is 0.x, a breaking change to their public API needs a minor
 bump (0.1.x → 0.2.0) and anything else a patch bump. An intended break is said in the
 PR's **Release note** (what breaks and what to use instead); its changelog fragment goes
 under `### Changed` or `### Removed` and the entry starts with **Breaking** and the crate.
@@ -411,4 +533,6 @@ a maintainer, and how security reports and releases are handled: [GOVERNANCE.md]
 
 When you contribute, your work is shared under the same two licenses as the rest of
 the project: the [MIT License](LICENSE) and the [Apache License 2.0](LICENSE-APACHE).
-Anyone who uses OpenMoat can pick either one. There's no separate agreement (CLA) to sign.
+Anyone who uses OpenMoat can pick either one. There's no separate agreement (CLA) to sign;
+the `Signed-off-by:` line in each commit ("Developer Certificate of Origin" above) is
+all it takes.

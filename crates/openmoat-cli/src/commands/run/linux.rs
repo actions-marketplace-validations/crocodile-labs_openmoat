@@ -39,6 +39,9 @@ use crate::sandbox::{
 
 /// The kernel's Landlock ABI, read without restricting anything (ADR-082).
 mod abi;
+/// `openmoat vm-init`: the guest's first process under macOS's Isolated
+/// tier (ADR-146), with the same rules and launch check.
+pub(super) mod guest;
 /// `moat run --isolate`: bubblewrap around the same rules.
 mod isolate;
 /// The check after the agent starts, and its report from inside bubblewrap.
@@ -285,6 +288,12 @@ pub fn proxy_ports(_state: &Path) -> Option<[u16; 2]> {
     None
 }
 
+/// None: the developer tools' shims that load the active developer
+/// directory are macOS's (ADR-147).
+pub fn developer_dir() -> Option<std::path::PathBuf> {
+    None
+}
+
 /// The kernel's Landlock ABI, for the ladder (ADR-082).
 #[expect(
     clippy::unnecessary_wraps,
@@ -361,8 +370,17 @@ pub fn listen_refused_here(_port: u16) -> Option<String> {
 /// None: the tool-shell wrapper (ADR-075) works here.
 pub const TOOL_SHELL_GAP: Option<&str> = None;
 
+/// None: no name lookup leaves but through the proxy (ADR-135). The seccomp
+/// filter refuses UDP and Unix sockets (no resolver, no `systemd-resolved`
+/// or nscd socket), Landlock lets TCP reach the proxy's port alone, and
+/// `run/bypass` tests a lookup failing.
+pub const LOOKUPS_GAP: Option<&str> = None;
+
 /// `openmoat mcp wrap` starts servers under `openmoat run` by default here.
 pub const MCP_SANDBOX_BY_DEFAULT: bool = true;
+
+/// The Isolated tier here is bubblewrap, not a VM (ADR-146 is macOS's).
+pub const ISOLATED_IS_VM: bool = false;
 
 /// The terminals this process's standard input, output and error are on, as
 /// `/proc` names them (`/dev/pts/3`, `/dev/tty1`); not `/dev/tty` itself.
@@ -641,6 +659,15 @@ impl Confined {
 
     pub fn project_top_open(&self) -> bool {
         self.top_open
+    }
+
+    /// None: no guest here (ADR-146 is macOS's).
+    #[expect(
+        clippy::unused_self,
+        reason = "the method every platform's `Confined` has; macOS's reads itself"
+    )]
+    pub fn vm_boundary(&self) -> Option<openmoat_core::boundary::VmBoundary> {
+        None
     }
 
     /// The person's own user: the agent account is Windows' (ADR-129).

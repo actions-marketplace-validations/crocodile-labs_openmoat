@@ -40,3 +40,41 @@ impl From<Code> for ExitCode {
         Self::from(code as u8)
     }
 }
+
+/// A line `main` prints under a failed command's error (dimmed), naming where
+/// to look next; set by the command before it returns the error.
+static HINT: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// Show `hint` under this command's error, if it ends in one.
+pub fn hint_after_error(hint: &'static str) {
+    let _ = HINT.set(hint);
+}
+
+/// The line [`hint_after_error`] set, if any.
+pub fn hint() -> Option<&'static str> {
+    HINT.get().copied()
+}
+
+/// The line a failed command's error is printed as (#936): every
+/// command, `serve` included, starts it with `openmoat:`, like every other
+/// line OpenMoat prints; never the old `moat:`.
+pub fn error_line(error: &anyhow::Error) -> String {
+    format!("openmoat: {error:#}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error_line;
+
+    #[test]
+    fn errors_start_with_openmoat_not_moat() {
+        let error = anyhow::Error::msg("address already in use")
+            .context("openmoat serve: listening on 127.0.0.1:52817");
+        let line = error_line(&error);
+        assert_eq!(
+            line,
+            "openmoat: openmoat serve: listening on 127.0.0.1:52817: address already in use"
+        );
+        assert!(!line.starts_with("moat:"));
+    }
+}

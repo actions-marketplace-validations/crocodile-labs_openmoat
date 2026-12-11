@@ -20,8 +20,10 @@ mod approvals;
 mod arguments;
 mod audit_key;
 mod audit_signing;
+mod audit_witness;
 mod canary;
 mod cli;
+mod cloud;
 mod commands;
 mod compliance;
 mod context;
@@ -29,6 +31,8 @@ mod delivery;
 mod disturbance;
 mod environment;
 mod exit;
+#[cfg(test)]
+mod facts;
 mod gate;
 mod guard_relay;
 mod hangs;
@@ -39,6 +43,7 @@ mod install;
 mod integrity;
 mod json5;
 mod key_file;
+mod lock_install;
 mod managed;
 mod mcp;
 mod notice;
@@ -119,7 +124,12 @@ fn main() -> ExitCode {
         // Never for `guard`: a hook that cannot answer must not exit 0 (ADR-015).
         Err(error) if !invoked_as_hook() && broken_pipe(&error) => exit::Code::Ok.into(),
         Err(error) => {
-            eprintln!("moat: {error:#}");
+            let style = report::Style::stderr();
+            let line = exit::error_line(&error);
+            eprintln!("{}", style.tint(report::Mark::Broken, &line));
+            if let Some(hint) = exit::hint() {
+                eprintln!("{}", style.dim(hint));
+            }
             failed.into()
         }
     }

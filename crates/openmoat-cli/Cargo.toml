@@ -1,6 +1,6 @@
 [package]
 name = "openmoat"
-description = "Policy checks for AI coding agents: decides allow, defer, review or deny for each tool call the hook of Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot CLI and seven more agents reports, configures Claude Code's, Codex's and Cursor's own OS sandboxes from the same policy, and keeps a local audit log."
+description = "Policy checks for AI coding agents: decides allow, defer, review or deny for each tool call the hook of Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot CLI and nine more agents reports, configures Claude Code's, Codex's and Cursor's own OS sandboxes from the same policy, and keeps a local audit log."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -27,12 +27,20 @@ path = "src/bin/moat.rs"
 # payload into `OPENMOAT_CAPTURE_DIR` (commands/guard/capture.rs), for the
 # adapters' captured fixtures. Never on by default, so no release reads it.
 capture-payloads = []
+# The weekly latest-agents job's build only: `openmoat run`'s proxy reaches the
+# one loopback fake model API `OPENMOAT_CONFINED_FAKE_MODEL` names
+# (commands/proxy/fake_model.rs, ADR-136), so a real agent can make a model
+# call under the run's boundary. Never on by default, so no release reads it.
+confined-fake-model = []
 
 [dependencies]
 openmoat-core.workspace = true
 openmoat-hosts.workspace = true
 openmoat-audit.workspace = true
 openmoat-proxy.workspace = true
+openmoat-protocol.workspace = true
+# The local console's API and its embedded files (`openmoat serve`, ADR-157).
+openmoat-api.workspace = true
 clap.workspace = true
 anyhow.workspace = true
 serde.workspace = true
@@ -61,6 +69,15 @@ rustix.workspace = true
 # marks a descriptor close-on-exec by number without a borrow it cannot prove.
 # Already built on every Unix through rustix and getrandom.
 libc.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The VM boundary's monitor (ADR-146, `commands/run/vm/macos/vz.rs`): the
+# Virtualization framework's boot loader, devices, virtiofs shares and vsock
+# listeners, and the run loop the machine's callbacks arrive on.
+objc2.workspace = true
+block2.workspace = true
+objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSDate", "NSError", "NSFileHandle", "NSObject", "NSRunLoop", "NSString", "NSURL"] }
+objc2-virtualization = { workspace = true, features = ["std", "block2", "VZBootLoader", "VZLinuxBootLoader", "VZDirectorySharingDeviceConfiguration", "VZDirectoryShare", "VZSingleDirectoryShare", "VZSharedDirectory", "VZVirtioFileSystemDeviceConfiguration", "VZStorageDeviceAttachment", "VZDiskImageStorageDeviceAttachment", "VZStorageDeviceConfiguration", "VZVirtioBlockDeviceConfiguration", "VZSocketDeviceConfiguration", "VZVirtioSocketDeviceConfiguration", "VZSocketDevice", "VZVirtioSocketDevice", "VZVirtioSocketListener", "VZVirtioSocketConnection", "VZSerialPortConfiguration", "VZVirtioConsoleDeviceSerialPortConfiguration", "VZSerialPortAttachment", "VZFileHandleSerialPortAttachment", "VZEntropyDeviceConfiguration", "VZVirtioEntropyDeviceConfiguration", "VZNetworkDeviceConfiguration", "VZVirtualMachine", "VZVirtualMachineConfiguration"] }
 
 [target.'cfg(windows)'.dependencies]
 # The state directory's access list through Win32 calls, not `icacls` or

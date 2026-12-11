@@ -44,18 +44,88 @@ fn nothing_needs_a_person() {
     assert!(shown.contains("Nothing needs you."), "{shown}");
 }
 
+/// What `init` no longer asks about is offered by one line on the home
+/// screen, until the person turns it on or hides the tip (ADR-151).
+#[test]
+fn the_tip_offers_what_init_leaves_off_until_acted_on_or_hidden() {
+    let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
+    let home = |sb: &Sandbox| text(&output(&mut sb.command(), Some("")));
+    // Claude Code has an OS sandbox of its own, so only decoys are offered.
+    let tip = "Tip: decoy keys are off; turn on: openmoat init --decoys \
+               (hide: openmoat tips --off)";
+    assert!(home(&sb).contains(tip), "{}", home(&sb));
+
+    let hidden = sb.moat(&["tips", "--off"]);
+    assert_eq!(hidden.status.code(), Some(OK), "{}", text(&hidden));
+    assert!(!home(&sb).contains("Tip:"), "{}", home(&sb));
+    let shown = sb.moat(&["tips", "--on"]);
+    assert_eq!(shown.status.code(), Some(OK), "{}", text(&shown));
+    assert!(home(&sb).contains(tip), "{}", home(&sb));
+
+    let planted = output(
+        sb.command()
+            .args(["init", "--decoys"])
+            .env("MOAT_ASSUME_TTY", "1"),
+        Some(""),
+    );
+    assert_eq!(planted.status.code(), Some(OK), "{}", text(&planted));
+    assert!(
+        text(&planted).contains("✔ decoy keys"),
+        "{}",
+        text(&planted)
+    );
+    assert!(!home(&sb).contains("Tip:"), "acted on: {}", home(&sb));
+}
+
+/// A changed policy is shown as a diff and asked about once, by the re-pin
+/// review: a comment added narrows nothing away, so one `y` re-pins.
 #[test]
 fn drift_accepted_with_y_repins() {
     let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
     edit_policy(&sb);
     let shown = home_as_person(&sb, "y\n");
     assert!(shown.contains("policy.yaml"), "{shown}");
-    assert!(shown.contains("Accept these changes? [y/N]"), "{shown}");
+    assert!(shown.contains("+# edited by hand"), "{shown}");
+    assert!(
+        shown.contains("Accept this policy and re-pin the lock? [y/N]"),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("Accept these changes?"),
+        "asked twice: {shown}"
+    );
     assert!(shown.contains("lock re-pinned"), "{shown}");
     assert!(shown.contains("Nothing needs you."), "{shown}");
     let doctor = sb.moat(&["doctor"]);
     assert_eq!(doctor.status.code(), Some(0), "{}", text(&doctor));
     assert!(!text(&doctor).contains("re-installs and re-pins"));
+}
+
+/// A loosening is listed and not accepted on the home screen's `y`: it says
+/// how to accept it on purpose.
+#[test]
+fn a_loosened_policy_is_listed_and_not_accepted_with_y() {
+    let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
+    let path = sb.home.join(".moat/policy.yaml");
+    let policy = fs::read_to_string(&path).unwrap();
+    assert!(
+        policy.contains("unattended: review"),
+        "the default holds it"
+    );
+    fs::write(
+        &path,
+        policy.replacen("unattended: review", "unattended: defer", 1),
+    )
+    .unwrap();
+    let before = lock(&sb);
+    let shown = home_as_person(&sb, "y\n");
+    assert!(shown.contains("This change loosens your policy"), "{shown}");
+    assert!(
+        shown.contains("openmoat doctor --accept --accept-widening"),
+        "{shown}"
+    );
+    assert!(!shown.contains("lock re-pinned"), "{shown}");
+    assert_eq!(lock(&sb), before);
 }
 
 #[test]
@@ -70,10 +140,16 @@ fn drift_declined_changes_nothing() {
 }
 
 #[test]
-fn review_allowed_once_grants_the_session() {
+fn review_allowed_for_the_session_grants_the_session() {
     let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
     assert_eq!(verdict(&sb, "s1"), "ask");
-    let shown = home_as_person(&sb, "o\n");
+    let shown = home_as_person(&sb, "s\n");
+    // The grant lasts 24 hours: the choice says "session", never "once".
+    assert!(
+        shown.contains("Allow? [s]ession (24 h) / [a]lways / [n]o"),
+        "{shown}"
+    );
+    assert!(!shown.contains("[o]nce"), "{shown}");
     assert!(
         shown.contains(&format!("Claude Code asked to run \"{INSTALL}\"")),
         "{shown}"
@@ -133,7 +209,7 @@ fn review_allowed_always_shows_what_the_rule_matches() {
 fn without_a_terminal_nothing_changes() {
     let sb = Sandbox::installed_with_review(&[&dir_of(Host::ClaudeCode)]);
     assert_eq!(verdict(&sb, "s1"), "ask");
-    let out = output(&mut sb.command(), Some("o\n"));
+    let out = output(&mut sb.command(), Some("s\n"));
     let shown = text(&out);
     assert!(shown.contains("openmoat allow --last"), "{shown}");
     assert!(!shown.contains("may run"), "{shown}");
@@ -164,6 +240,7 @@ fn file_review_is_shown_and_allowed_once() {
     let read =
         || hook_output(&sb.guard(Host::ClaudeCode.id(), &payload))["permissionDecision"].clone();
     assert_eq!(read(), "ask");
+    // `o`, the old letter, still grants the session for one release.
     let shown = home_as_person(&sb, "o\n");
     assert!(
         shown.contains("today: 1 decision, 0 denied, 1 reviewed"),

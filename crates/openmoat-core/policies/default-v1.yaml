@@ -165,6 +165,10 @@ deny:
       # tokens fall back to without a keyring (`codex-rs/login/src/auth/storage.rs`,
       # `rmcp-client/src/oauth.rs`)
       - "~/.codex/{auth.json,.credentials.json}"
+      # Cursor: the CLI's login, where it keeps it in a file rather than the
+      # keychain (`AGENT_CLI_CREDENTIAL_STORE=file`, or no keychain)
+      - "~/.cursor/auth.json"
+      - "~/.config/cursor/auth.json"
       # Continue CLI: the hub login older releases kept (`src/auth/workos.ts`) and
       # the MCP sign-ins of `mcp-remote`, which `cn` starts for a remote server that
       # asks for one (`src/services/MCPService.ts`)
@@ -301,6 +305,10 @@ deny:
     # and the raw disks under `/dev`, which no build writes
     fs.write: ["~", "/", "/dev/disk*", "/dev/rdisk*", "/dev/sd*", "/dev/nvme*", "/dev/mmcblk*", "/dev/vd*", "/dev/xvd*"]
     shell:
+      # every entry of the home or the root at once: a write of a `*` the shell expands
+      # to all of them, however the command reaches the folder (`rm -rf ../*` from
+      # `~/proj`, `cd ..; rm -rf *`), is the atom `@every-entry ~` or `@every-entry /`
+      - "@every-entry *"
       # what that cannot see: an unexpanded `*` operand (the shell expands it to every
       # entry) and `//` (canonicalised as a network root); shell-only, so no OS layer
       # receives these spellings (`[{]`, `[}]` and `[*]` are literal characters)
@@ -363,6 +371,12 @@ deny:
       # token, which `delivery.yaml` may read from here only
       - "~/.moat/delivery/**"
       - "**/.moat/delivery/**"
+      # the organisation key an administrator installs for OpenMoat Cloud (ADR-156):
+      # with it a process can test guesses against the organisation's command hashes.
+      # Windows' `C:/ProgramData/OpenMoat/` is `org-key-windows` below: these reads
+      # also become the agents' OS sandbox rules, which take absolute Unix paths only
+      - "/Library/Application Support/OpenMoat/**"
+      - "/etc/openmoat/**"
       # remote approvals (ADR-078): the channel's credential and the key every
       # request, answer and approver list is signed with
       - "~/.moat/remote/**"
@@ -634,6 +648,10 @@ deny:
       # a team's bundle and its key decide what the guard holds for every later call (ADR-119)
       - "{moat,openmoat} team {join,update,leave}*"
       - "*/{moat,openmoat} team {join,update,leave}*"
+      # joining or leaving an organisation's OpenMoat Cloud changes where the audit log
+      # goes (ADR-152, ADR-153); `cloud status` only reads
+      - "{moat,openmoat} cloud {enrol,leave}*"
+      - "*/{moat,openmoat} cloud {enrol,leave}*"
       # the read-only browser view: its link opens the audit log to whoever holds it,
       # and it listens until stopped (ADR-066)
       - "{moat,openmoat} serve*"
@@ -737,6 +755,20 @@ deny:
     # `-openmoat` removes the plugin in OpenCode 2
     env.set: ["OPENCODE_PURE", "HERMES_SAFE_MODE", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG",
       "OPENCODE_CONFIG_CONTENT"]
+  # the organisation key an administrator installs for OpenMoat Cloud on Windows
+  # (ADR-156), as `kernel-self` denies it on macOS and Linux: with it a process can
+  # test guesses against the organisation's command hashes. `hook_only` (ADR-034):
+  # the agents' OS sandbox rules take absolute Unix paths only, so this Windows path
+  # cannot sit in `kernel-self`, whose reads they are made from. The hook matches
+  # it with backslashes, any drive-letter case and, where file names ignore case,
+  # in any case
+  - id: org-key-windows
+    reason: OpenMoat protects the organisation key an administrator installs
+    title: reading or changing OpenMoat Cloud's organisation key
+    why: with it a process can test guesses against your organisation's command hashes
+    hook_only: true
+    fs.read: &org-key-windows ["C:/ProgramData/OpenMoat/**"]
+    fs.write: *org-key-windows
   # the folders above a file `kernel-self` protects that hold no agent directory of
   # their own: renaming `.github` (or `.github/copilot`) away and back edits
   # `.github/copilot/settings.json` under another name. `hook_only` (ADR-034): a
@@ -1410,8 +1442,9 @@ review:
       # Continue CLI: its configuration, whose `mcpServers` it starts
       "~/.continue/config.yaml",
       # OpenClaw: the person's plugins, which its Gateway loads and runs with the
-      # agent's rights
-      "~/.openclaw/extensions/**",
+      # agent's rights: the plugin folder, and the npm and git install roots
+      # (`npm/projects/<package>`, `git/<plugin>`; plugin dependency resolution)
+      "~/.openclaw/extensions/**", "~/.openclaw/npm/projects/**", "~/.openclaw/git/**",
       # OpenClaw: a project's plugins
       "**/.openclaw/extensions/**",
       # GitHub Copilot CLI: a repository's hook files, MCP servers and custom agents
@@ -1640,7 +1673,9 @@ review:
     # builds at run time, so the scan cannot see what it opens
     # or a `cmd`, PowerShell or `wt` line built at run time (`^`, `%x%`, `!x!`, joined
     # strings, `iex`, `-EncodedCommand`), so what it runs cannot be read (ADR-083)
-    shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish} @stdin", "@opaque-code *"]
+    # and `@alias <name>`: an alias definition (`alias g='gh auth'`), after which the
+    # command a later word runs is not the one written
+    shell: ["awk @*", "gawk @*", "mawk @*", "nawk @*", "sed @*", "gsed @*", "sort @*", "uniq @*", "cut @*", "printf -v *", "{sh,bash,zsh,dash,ksh,fish} @stdin", "@opaque-code *", "@alias *"]
     env.set: ["CDPATH"]
   # `@obfuscated <signals>` atoms (ADR-116): a shell or PowerShell line written to hide
   # what it runs (quotes splitting words, `\x..` escapes, `${!ref}`, `${s:2:3}` cuts,
@@ -1750,14 +1785,14 @@ review:
   # file the session packed or encoded from files outside the project (`tar czf
   # /tmp/a.tgz ~/Documents`, then `curl -F f=@/tmp/a.tgz …`); `private`, the
   # session wrote private data into a file (`cp ~/.aws/credentials notes/`, `tar
-  # czf k.tgz ~/.ssh`) and this call can send data anywhere. `collected` (many
-  # outside reads, then a send with a body) stays recorded only: its thresholds
-  # are not yet measured (POLICY.md §4.5)
+  # czf k.tgz ~/.ssh`) and this call can send data anywhere; `collected`, the
+  # session read 25 files or 2 folders outside the project, the system's own
+  # files not counted, and the send carries a body (ADR-140, POLICY.md §4.5)
   - id: staging-egress
-    reason: sends data after this session packed files from outside the project or wrote private data into a file
-    title: sending data the session packed or copied out of private files
+    reason: sends data after this session collected or packed files from outside the project or wrote private data into a file
+    title: sending data the session collected, packed or copied out of private files
     why: collect, pack and send is how data leaves in steps that each look ordinary
-    shell: ["@staging-egress * staged $", "@staging-egress * private $"]
+    shell: ["@staging-egress * staged $", "@staging-egress * private $", "@staging-egress * collected $"]
   # Data labels (ADR-126). `@data-flow <label> <sink> <target>` atoms on each
   # place a call can send data, once the session holds data from a source:
   # labels go by source, so a reworded or summarised result still carries its
@@ -1769,6 +1804,25 @@ review:
     title: passing one MCP server's data to another
     why: an injected instruction in one server's result can move its data out through another server, in words no exact match finds
     shell: ["@data-flow mcp:* mcp-send mcp:* $"]
+  # Data labels by sink (ADR-140). Secret material or private data reaching a
+  # send with a body (`upload <host>`) or a publish; private data reaching an MCP
+  # tool that acts (after a secret, `session-taint` already holds every MCP call);
+  # content someone else may have written reaching a send with a body. A publish
+  # of files (`git push`, `npm publish`) counts only once the session wrote a
+  # file or a commit after the read; a file a labelled session wrote carries its
+  # labels into later sessions until it changes. A plain `GET` and an install
+  # are not sends with a body, so docs and installs stay quiet
+  - id: data-egress
+    reason: sends data after the session read secret material, private data or content someone else may have written
+    title: sending data from a secret, a private file or an untrusted page
+    why: what a session read stays in what its model writes; a send with a body or a publish is how it leaves
+    shell:
+      - "@data-flow secret upload * $"
+      - "@data-flow secret publish * $"
+      - "@data-flow private upload * $"
+      - "@data-flow private publish * $"
+      - "@data-flow private mcp-send * $"
+      - "@data-flow external upload * $"
 
 # Installs, publishing and pushes are not listed: they match no rule, so the agent's
 # own prompt decides them like any other unlisted call (ADR-025).
@@ -1779,6 +1833,22 @@ defer:
     net: ["localhost", "127.0.0.1", "::1"]
 
 executables: {}
+
+# In a mode in which the agent asks no one (Claude Code's `bypassPermissions`, Codex's
+# approval policy `never`, Qwen Code's `yolo`, pi without a screen, …), a call that would
+# defer is held for review, and where no prompt reaches a person the review is a deny
+# that says how to approve it (`openmoat allow --last`). Only modes the agent's hook is
+# shown count (POLICY.md §5.4, ADR-102, ADR-134); `defer` turns it off.
+unattended: review
+
+# A hook command, plugin, extension or git program an agent loads besides OpenMoat's hook
+# that no person accepted since it was added or changed (`openmoat hooks list`) holds the
+# agent's calls for review until you run `openmoat hooks accept` in a terminal: a git
+# program holds its commands, anything else every call. One whose command the policy
+# denies denies them either way. `openmoat init` records what is there when you set it
+# up (POLICY.md §5.5, ADR-109, ADR-138); `warn` only names a new one.
+hooks:
+  foreign: hold
 
 # Method and path rules for hosts the rules above allow (ADR-062). `registries` opens
 # api.github.com to git, gh and the agents' GitHub tools, and so to its endpoints that

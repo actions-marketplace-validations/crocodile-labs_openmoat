@@ -6,6 +6,7 @@ mod allowed;
 mod approvals;
 mod audit;
 pub(crate) mod bench;
+mod cloud;
 mod confine;
 mod credential;
 mod demo;
@@ -22,6 +23,7 @@ mod overview;
 mod policy;
 mod provenance;
 mod proxy;
+mod repin_review;
 mod replay;
 mod report;
 mod restore;
@@ -35,6 +37,7 @@ mod snapshot;
 mod status;
 mod team;
 mod team_mode;
+mod tips;
 mod trust;
 mod uninstall;
 mod watch;
@@ -43,9 +46,9 @@ mod why;
 use anyhow::Result;
 
 use crate::cli::{
-    AgentAccountCommand, ApprovalsCommand, AuditCommand, CaCommand, Cli, Command, DeliverCommand,
-    GateCommand, HooksCommand, McpCommand, PolicyCommand, ProxyCommand, SandboxCommand,
-    SecretCommand, TeamCommand,
+    AgentAccountCommand, ApprovalsCommand, AuditCommand, CaCommand, Cli, CloudCommand, Command,
+    DeliverCommand, GateCommand, HooksCommand, McpCommand, PolicyCommand, ProxyCommand,
+    SandboxCommand, SecretCommand, TeamCommand, WitnessCommand,
 };
 use crate::exit::Code;
 
@@ -63,6 +66,7 @@ pub fn run(cli: Cli) -> Result<Code> {
         Command::Init(args) => init::run(&args),
         Command::Uninstall(args) => uninstall::run(&args),
         Command::Confine(args) => confine::run(&args),
+        Command::Tips(args) => tips::run(&args),
         Command::Guard(args) => Ok(guard::run(&args)),
         Command::Show(args) => show::run(&args),
         Command::Watch(args) => watch::run(&args),
@@ -71,7 +75,6 @@ pub fn run(cli: Cli) -> Result<Code> {
         Command::Doctor(args) => doctor::run(&args),
         Command::Allow(args) => allow::run(&args),
         Command::Allowed(args) => allowed::run(&args),
-        Command::Edit => edit::run(),
         Command::Secret { command } => match command {
             SecretCommand::Add(args) => secret::add(&args),
             SecretCommand::List(args) => secret::list(&args),
@@ -110,20 +113,28 @@ pub fn run(cli: Cli) -> Result<Code> {
             AuditCommand::Stats(args) => audit::stats(&args),
             AuditCommand::Anchor(args) => audit::anchor(&args),
             AuditCommand::Checkpoint(args) => audit::checkpoint(&args),
+            AuditCommand::Witness { command } => match command {
+                WitnessCommand::Add(args) => audit::witness::add(&args),
+                WitnessCommand::Remove(args) => audit::witness::remove(&args),
+                WitnessCommand::List(args) => audit::witness::list(&args),
+            },
             AuditCommand::Deliver { command } => match command {
                 DeliverCommand::Status(args) => audit::deliver::status(&args),
                 DeliverCommand::Test(args) => audit::deliver::test(&args),
                 DeliverCommand::Flush(args) => audit::deliver::flush(&args),
             },
         },
-        // The microVM tier (ADR-128) is a design: refused before anything starts.
-        Command::Run(args) if args.tier.vm => Ok(run::vm::refuse()),
+        // The VM boundary is built on macOS only (ADR-146): elsewhere `--vm`
+        // is refused before anything starts (ADR-128).
+        Command::Run(args) if args.tier.vm && !run::vm::BUILT_HERE => Ok(run::vm::refuse()),
         Command::Run(args) => run::run(&args),
         Command::Snapshot(args) => snapshot::run(&args),
         Command::Restore(args) => restore::run(&args),
         Command::Isolated(args) => run::inside(&args),
+        Command::VmInit => run::vm::init(),
         Command::Credential { command } => credential::run(&command),
         Command::Policy { command } => match command {
+            PolicyCommand::Edit => edit::run(),
             PolicyCommand::Lint(args) => policy::lint(&args),
             PolicyCommand::Check(args) => policy::check(&args),
             PolicyCommand::CheckDiff(args) => policy::check_diff(&args),
@@ -162,6 +173,11 @@ pub fn run(cli: Cli) -> Result<Code> {
             TeamCommand::Join(args) => team_mode::join(&args),
             TeamCommand::Update(args) => team_mode::update(&args),
             TeamCommand::Leave => team_mode::leave(),
+        },
+        Command::Cloud { command } => match command {
+            CloudCommand::Enrol(args) => cloud::enrol(&args),
+            CloudCommand::Leave => cloud::leave(),
+            CloudCommand::Status(args) => cloud::status(&args),
         },
         Command::Inventory(args) => inventory::run(&args),
         Command::AgentAccount { command } => match command {
