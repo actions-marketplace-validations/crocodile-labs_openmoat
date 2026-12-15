@@ -16,14 +16,13 @@ export type {
   ShellPermission,
   ThemeChoice,
   Workspace,
-  WorkspaceLive,
   WorkspaceMarkTone,
 } from './shell/ConsoleShell';
 export { WorkspaceMark } from './shell/WorkspaceMenu';
 export { useWorkspaceMenu } from './shell/menuControl';
 export type { WorkspaceMenuControl } from './shell/menuControl';
-export { NAV, PAGES, PLANS, entryById, navFor, planRank } from './shell/nav';
-export type { ExtraNavItem, NavAvailability, NavEntry, NavOptions, NavSection, NavSectionId, PlanName } from './shell/nav';
+export { INBOX_PATH, NAV, PAGES, entryById, navFor, sectionEntries } from './shell/nav';
+export type { NavAvailability, NavEntry, NavFolder, NavItem, NavOptions, NavSection, NavSectionId } from './shell/nav';
 export { BRAND_TOKENS, BrandLogo, defaultBrand, resolveBrand } from './brand';
 export type { BrandColor, BrandLink, BrandLogoImage, ConsoleBrand, ResolvedBrand } from './brand';
 export { externalHref, sameOriginHref } from './lib/href';
@@ -33,11 +32,11 @@ export type { ConflictDetails, ConsoleData, ConsoleDataErrorKind, CreateOptions,
 export type * from './data/types';
 export { createSampleData, SAMPLE_START } from './data/sample/createSampleData';
 export type { SampleData, SampleOptions, SampleScenario } from './data/sample/createSampleData';
-export { createLocalData, filterParams, kindOfStatus, protectionOf } from './data/local/createLocalData';
+export { createLocalData, filterParams, kindOfStatus, overviewOf, protectionOf } from './data/local/createLocalData';
 export type { LocalDataOptions } from './data/local/createLocalData';
 export { readToken } from './data/local/token';
 export type { TokenPage } from './data/local/token';
-export { CacheScopeContext, ConsoleDataContext, consoleKeys } from './data/hooks';
+export { CacheScopeContext, ConsoleDataContext, consoleKeys, OVERVIEW_SETUP_POLL_MS } from './data/hooks';
 export type { CacheScope, ConsoleKeys, ConsoleMutation } from './data/hooks';
 
 export { CLOUD_CAPABILITIES, CLOUD_ONLY, LOCAL_CAPABILITIES, ConsoleConfigContext, capabilitiesFor, hostHref, hostTemplateHref } from './lib/config';
@@ -71,7 +70,7 @@ export { Toast, ToastStack } from './components/Toast';
 export type { ToastProps, ToastTone } from './components/Toast';
 export { VerdictBar } from './components/charts/VerdictBar';
 export { Avatar, Callout, CmdBox, CmdInline, DetailRows, Dialog, DialogActions, Drawer, FilterChip, IconTile, KpiStrip, Kv, LoadingRows, NoAccess, Panel, Person, PlanGate, QuietAction, RowsCard, Seg, Select, StateBlock, StatusDot, TabsFilter, TabsLine, TopBarActions, avatarFill, initialsOf, markFill, useTrail } from './components/Parts';
-export type { DetailLabelWidth, DetailRow, DialogProps } from './components/Parts';
+export type { DetailLabelWidth, DetailRow, DialogProps, DialogSize, DialogWidth } from './components/Parts';
 export { usePresence } from './lib/presence';
 export type { Presence } from './lib/presence';
 // The console's icons (one stroke set, 24×24): `<Icon name="plus" />`, or `ICON` for the paths.

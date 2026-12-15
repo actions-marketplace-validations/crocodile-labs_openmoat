@@ -89,8 +89,9 @@
     <div class="grid4"><div class="box"></div><div class="box"></div><div class="box"></div><div class="box"></div></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">.btn .btn2 .btnd .btnd2 .dis, 32px; .btn2.quiet; .lg 44px; pending (aria-busy); full width</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">.btn .btn2 .btnd .btnd2 .dis, 32px; .action 36px; .btn2.quiet; .lg 44px (green); pending (aria-busy); full width</p><div class="g-demo">
     <button class="btn" type="button">Upgrade</button>
+    <button class="btn action" type="button">Invite team members</button>
     <button class="btn2" type="button">Export</button>
     <button class="btnd" type="button">Delete organisation</button>
     <button class="btnd2" type="button">Revoke token</button>
@@ -246,10 +247,10 @@
 <section class="g-sec" aria-labelledby="s-console">
   <h2 id="s-console">Console parts</h2>
 
-  <div class="g-block"><p class="g-src">The shell and its elevation line: .skip-link, .side-nav, .side-top (.scrolled) with .side-brand, .side-logo, .side-product and .side-btn, .nav-scroll, .nav-group, .nav-group-label, .nav-item (aria-current, .nav-sub), .nav-label, .nav-badge (.wait), .nav-tag, .nav-skel (.sec), .ws-control, .ws-button, .ws-name, .ws-title, .ws-sub, .ws-chev, .elev-line, .top-bar, .top-crumbs, .top-actions, .quiet-action, .top-tools, .top-search, .top-icon, .top-dot, .top-avatar, .ws-mark (.md .ml .lg .xl .machine), .avatar (.md), .icon-btn, .help-link; a table row with two lines, .tbl tr.two</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">The shell and its elevation line: .skip-link, .side-nav, .side-top with .side-brand, .side-logo, .side-product and .side-btn, .nav-scroll, .nav-group, .nav-group-label, .nav-item (aria-current), .nav-folder with .nav-chev and .nav-folder-list of .nav-sub rows, .nav-label, .nav-badge, .nav-skel (.sec), .ws-control, .ws-button, .ws-name, .ws-title, .ws-sub, .ws-chev, .elev-line, .top-bar, .top-workspace, .top-crumbs, .top-actions, .quiet-action, .top-tools, .top-search, .top-icon, .top-dot, .top-avatar, .ws-mark (.md .ml .lg .xl .machine .plain), .avatar (.md), .icon-btn, .help-link; a table row with two lines, .tbl tr.two</p><div class="g-demo">
     <a class="skip-link" href="#s-console">Skip to content</a>
     <nav class="side-nav" aria-label="Sample console" style="height: 560px;">
-      <div class="side-top scrolled">
+      <div class="side-top">
         <a class="side-brand" href="#s-console" aria-label="OpenMoat home"><span class="side-logo"><svg class="logo" width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><circle class="logo-body" cx="32" cy="32" r="30"/></svg></span><span class="side-product">OpenMoat</span></a>
         <button class="side-btn" type="button" aria-label="Collapse sidebar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14"/></svg></button>
       </div>
@@ -257,31 +258,32 @@
         <div class="nav-group" role="group" aria-label="Home">
           <a class="nav-item" href="#s-console" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/></svg><span class="nav-label">Inbox</span><span class="nav-badge">6</span></a>
           <a class="nav-item" href="#s-console"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg><span class="nav-label">Analytics</span></a>
-          <a class="nav-item nav-sub" href="#s-console"><span class="nav-label">Usage</span></a>
         </div>
-        <div class="nav-group" role="group" aria-label="Control (sample)">
-          <p class="nav-group-label">Control</p>
-          <a class="nav-item" href="#s-console"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4"/></svg><span class="nav-label">Approvals</span><span class="nav-badge wait">3</span></a>
+        <div class="nav-group" role="group" aria-label="Policy (sample)">
+          <p class="nav-group-label">Policy</p>
+          <a class="nav-item" href="#s-console"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4"/></svg><span class="nav-label">Approvals</span><span class="nav-badge">3</span></a>
         </div>
-        <div class="nav-group" role="group" aria-label="Workspace (sample)">
-          <p class="nav-group-label">Workspace</p>
-          <a class="nav-item" href="#s-console"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20v-1a5 5 0 0 1 10 0v1M12 20v-1a5 5 0 0 1 10 0v1"/></svg><span class="nav-label">Groups</span><span class="nav-tag">Business</span></a>
+        <div class="nav-group" role="group" aria-label="Team (sample)">
+          <p class="nav-group-label">Team</p>
+          <button class="nav-item nav-folder" type="button" aria-expanded="true" aria-controls="g-audit"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg><span class="nav-label">Audit</span><span class="nav-chev" aria-hidden="true">›</span></button>
+          <div class="nav-folder-list" id="g-audit"><a class="nav-item nav-sub" href="#s-console"><span class="nav-label">Activity log</span></a></div>
         </div>
         <div class="nav-skel sec"><span class="skel short"></span></div>
         <div class="nav-skel"><span class="skel icon"></span><span class="skel"></span></div>
       </div>
       <div class="ws-control">
         <div class="elev-line" role="status"><span><b>Admin</b> · 1 h 12 min left</span><button type="button">End now</button></div>
-        <button class="ws-button" type="button" aria-haspopup="menu" aria-expanded="false"><span class="ws-mark md" aria-hidden="true">A</span><span class="ws-name"><span class="ws-title">Acme Labs</span><span class="ws-sub">Teams · 6 members</span></span><span class="ws-chev">⌃</span></button>
+        <button class="ws-button" type="button" aria-haspopup="menu" aria-expanded="false"><span class="ws-mark plain md" aria-hidden="true">A</span><span class="ws-name"><span class="ws-title">Acme Labs</span></span><span class="ws-chev">⌄</span></button>
         <button class="ws-button" type="button" aria-haspopup="menu" aria-expanded="false"><span class="ws-mark md machine" aria-hidden="true">▣</span><span class="ws-name"><span class="ws-title">maya-mbp</span><span class="ws-sub">This machine · read-only</span></span></button>
       </div>
     </nav>
     <div class="col grow" style="min-width: 520px;">
       <div class="top-bar">
-        <nav class="top-crumbs" aria-label="Breadcrumb (sample)"><a href="#s-console">Acme Labs</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">Inbox</span></nav><span class="top-note">Sample data</span>
+        <button class="top-workspace" type="button" aria-haspopup="menu" aria-expanded="false">Acme Labs ⇅</button>
+        <nav class="top-crumbs" aria-label="Breadcrumb (sample)"><a href="#s-console">Sessions</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">7c1e…a903</span></nav><span class="top-note">Sample data</span>
         <div class="top-actions"><a class="quiet-action" href="#s-console">Protect a machine</a></div>
         <div class="top-tools">
-          <button class="top-search" type="button" aria-label="Search, shortcut Command K"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><span>Search</span><kbd>⌘K</kbd></button>
+          <button class="top-search" type="button" aria-label="Search, shortcut Command K"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><span>Search</span></button>
           <button class="top-icon" type="button" aria-label="Notifications, 5 unread"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2 2 0 0 0 4 0"/></svg><span class="top-dot" aria-hidden="true"></span></button>
           <button class="avatar md top-avatar a5" type="button" aria-label="Your profile: Maya R." aria-haspopup="menu" aria-expanded="true">MR</button>
         </div>
@@ -293,7 +295,7 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">The collapsed rail: .app-shell[data-collapsed], .rail-btn (.ws), .rail-dot (.wait), .rail-div, .rail-group; the menus: .shell-menu (.bottom .beside .below .profile .beside-top), .shell-menu-head, .shell-menu-title, .shell-menu-meta, .shell-menu-label, .shell-menu-line, .shell-menu-item (.accent .static), .shell-menu-div, .ws-row-text, .ws-live (.waiting), .ws-tick, .ws-filter</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">The collapsed rail: .app-shell[data-collapsed], .rail-btn (.ws), .rail-dot (.wait), .rail-div, .rail-group; the menus: .shell-menu (.bottom .beside .profile .switcher), .shell-menu-head, .shell-menu-title, .shell-menu-meta, .shell-menu-label, .shell-menu-line, .shell-menu-item (.accent .static), .shell-menu-div, .ws-row, .ws-row-text, .ws-row-name, .ws-row-meta, .ws-tick, .ws-filter</p><div class="g-demo">
     <div class="app-shell" data-collapsed style="min-height: 0; height: 520px;">
       <nav class="side-nav" aria-label="Sample rail">
         <div class="side-top"><button class="rail-btn" type="button" aria-label="Expand sidebar" data-tip="Expand sidebar">⇥</button></div>
@@ -305,28 +307,21 @@
         </div>
         <div class="ws-control"><button class="rail-btn ws" type="button" aria-haspopup="menu" aria-expanded="true" aria-label="Workspace: Acme Labs"><span class="ws-mark md" aria-hidden="true">A</span></button></div>
         <div class="shell-menu beside" role="menu" aria-label="Sample workspace menu" tabindex="-1">
-          <div class="shell-menu-head"><span class="ws-mark lg" aria-hidden="true">A</span><span class="ws-row-text"><span class="shell-menu-title">Acme Labs</span><span class="shell-menu-meta">Teams · 6 members</span></span></div>
+          <div class="shell-menu-head"><span class="ws-mark plain xl" aria-hidden="true">A</span><span class="ws-row-text"><span class="shell-menu-title">Acme Labs</span><span class="shell-menu-meta">6 members</span></span></div>
           <div class="shell-menu-div" role="separator"></div>
-          <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">Invite team members</a></li><li role="none"><a class="shell-menu-item accent" role="menuitem" href="#s-console">Workspace settings</a></li></ul>
-          <div class="shell-menu-div" role="separator"></div>
-          <div class="shell-menu-label">Switch workspace</div>
-          <input class="in ws-filter" type="search" aria-label="Filter workspaces (sample)" placeholder="Filter workspaces">
-          <ul role="group" aria-label="Workspaces (sample)"><li role="none"><a class="shell-menu-item" role="menuitemradio" aria-checked="true" href="#s-console"><span class="ws-mark" aria-hidden="true">A</span><span class="ws-row-text"><span>Acme Labs</span><span class="ws-live waiting">2 waiting for you</span></span><span class="ws-tick">✓</span></a></li>
-            <li role="none"><a class="shell-menu-item" role="menuitemradio" aria-checked="false" href="#s-console"><span class="ws-mark personal" aria-hidden="true">MR</span><span class="ws-row-text"><span>Personal</span><span class="ws-live">nothing waiting</span></span></a></li></ul>
+          <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">Invite team members</a></li><li role="none"><a class="shell-menu-item accent" role="menuitem" href="#s-console">Team settings</a></li></ul>
           <div class="shell-menu-line shell-menu-meta">maya@acme.example</div>
           <div class="shell-menu-item static">Stop<span class="shell-menu-meta">Ctrl-C in the terminal</span></div>
         </div>
       </nav>
     </div>
     <div class="top-bar" style="width: 420px; height: 260px; align-items: flex-start;">
-      <div class="shell-menu profile" role="menu" aria-label="Sample profile menu" tabindex="-1" style="top: 8px;"><ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">Account settings</a></li>
-        <li role="none"><div class="menu-sub-wrap" role="none"><button class="shell-menu-item" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Theme<span class="menu-value">Light</span><span class="menu-chev" aria-hidden="true">›</span></button></div></li></ul></div>
-      <div class="shell-menu below" role="menu" aria-label="Sample New menu" tabindex="-1" style="top: 80px;"><ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">Protect a machine</a></li></ul></div>
-    </div>
-    <div class="app-shell" data-collapsed style="min-height: 0; height: 200px;">
-      <nav class="side-nav" aria-label="Sample rail with a menu">
-        <div class="shell-menu beside-top" role="menu" aria-label="Sample menu beside the rail" tabindex="-1"><ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">New rule</a></li></ul></div>
-      </nav>
+      <div class="shell-menu profile" role="menu" aria-label="Sample profile menu" tabindex="-1" style="top: 8px;"><div class="shell-menu-head"><span class="avatar" aria-hidden="true">MR</span><span class="ws-row-text"><span class="shell-menu-title">Maya R.</span><span class="shell-menu-meta">maya@acme.example</span></span></div><ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">Profile</a></li>
+        <li role="none"><a class="shell-menu-item" role="menuitem" href="#s-console">Settings</a></li></ul></div>
+      <div class="shell-menu switcher" role="menu" aria-label="Sample switcher" tabindex="-1" style="top: 80px;">
+        <div class="shell-menu-label">Workspaces</div>
+        <input class="in ws-filter" type="search" aria-label="Filter workspaces (sample)" placeholder="Filter workspaces">
+        <ul role="group" aria-label="Workspaces (sample)"><li role="none"><a class="shell-menu-item ws-row" role="menuitemradio" aria-checked="true" href="#s-console"><span class="ws-mark plain ml" aria-hidden="true">A</span><span class="ws-row-text"><span class="ws-row-name">Acme Labs</span><span class="ws-row-meta">Teams · 6 members</span></span><span class="ws-tick">✓</span></a></li></ul></div>
     </div>
     <div class="side-nav" style="height: 380px;">
       <div class="shell-menu bottom" role="menu" aria-label="Sample local menu" tabindex="-1"><div class="shell-menu-item static">Appearance</div></div>
@@ -342,7 +337,7 @@
     </div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">the overview: .seg.outline range, .bar-chart, .legend, .spark, .tiles.compact, .progress, .setup-steps</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">the overview: .seg.outline range, .bar-chart, .legend, .spark, .tiles.compact, .progress</p><div class="g-demo g-col">
     <div class="seg outline" role="group" aria-label="Range"><button type="button" aria-pressed="false">24 hours</button><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">30 days</button></div>
     <section class="card col g-w" aria-label="Decisions over time" style="gap: 10px;">
       <div class="row" style="align-items: flex-start;"><div><h3 class="h2">Decisions over time</h3><p class="sm mono" style="margin: 3px 0 0;">last 7 days · 48,210 decisions</p></div>
@@ -366,18 +361,11 @@
       <a class="tile info" href="#s-console">Silent over 24 hours <b>1</b></a>
     </div>
     <div class="col g-w" style="gap: 6px;"><span class="sm">4 of 5 done</span><span class="progress" role="progressbar" aria-label="Set-up" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100"><span style="width: 80%;"></span></span></div>
-    <ol class="setup-steps">
-      <li class="setup-step done"><span class="mark" aria-hidden="true">✓</span><span class="text"><span class="name">Install</span><span class="act">done on maya-mbp</span></span></li>
-      <li class="setup-step" aria-current="step"><span class="mark" aria-hidden="true">2</span><span class="text"><span class="name">Connect a machine</span><span class="act">Copy command ↓</span></span></li>
-      <li class="setup-step"><span class="mark" aria-hidden="true">3</span><span class="text"><span class="name">First decision</span><span class="act">after step 2</span></span></li>
-      <li class="setup-step"><span class="mark" aria-hidden="true">4</span><span class="text"><span class="name">Invite (optional)</span><span class="act">Invite ›</span></span></li>
-      <li class="setup-step"><span class="mark" aria-hidden="true">5</span><span class="text"><span class="name">Slack (optional)</span><span class="act">to build</span></span></li>
-    </ol>
   </div></div>
 
-  <div class="g-block"><p class="g-src">the page states, the empty Machines page: .empty (.dashed), .empty-title, .state-icon (.ok .warn .bad .info, .round, .lg)</p><div class="g-demo">
+  <div class="g-block"><p class="g-src">the page states, the empty Machines page: .empty (.dashed), .empty-title, .act, .state-icon (.ok .warn .bad .info, .round, .lg)</p><div class="g-demo">
     <div class="empty dashed g-w"><span class="state-icon ok" aria-hidden="true">✓</span><h3 class="empty-title">Nothing is waiting for you</h3><p>Held calls show here within a second.</p></div>
-    <div class="card empty g-w"><span class="state-icon lg info" aria-hidden="true">▭</span><h3 class="empty-title">No machines yet</h3><p>Run this on a machine with OpenMoat installed.</p></div>
+    <div class="card empty g-w"><span class="state-icon lg info" aria-hidden="true">▭</span><h3 class="empty-title">No policies yet</h3><p>Start from a template or write your own.</p><div class="act"><button class="btn" type="button">New policy</button></div></div>
     <span class="state-icon warn" aria-hidden="true">!</span><span class="state-icon bad" aria-hidden="true">×</span><span class="state-icon" aria-hidden="true">·</span>
   </div></div>
 
@@ -450,13 +438,12 @@
     <div class="tabs g-w" role="tablist" aria-label="Approvals"><button class="tab" type="button" role="tab" aria-selected="true">Waiting <span class="pill warn xs">2</span></button><button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Answered today 6</button><button class="tab" type="button" role="tab" aria-selected="false" tabindex="-1">Expired 1</button></div>
   </div></div>
 
-  <div class="g-block"><p class="g-src">Live activity, Findings, Secrets: .rule-tag, .pill.fixed, .pill.sev-critical, .live-badge (.paused), .info-badge; variants: .code.compact, .code-line, .cp.primary, .bar-chart.tall, .bar-labels.tall, .bar-ok.soft, .bar-value, .setup-step.optional, button.radio</p><div class="g-demo g-col">
+  <div class="g-block"><p class="g-src">Live activity, Findings, Secrets: .rule-tag, .pill.fixed, .pill.sev-critical, .live-badge (.paused), .info-badge; variants: .code.compact, .code-line, .cp.primary, .bar-chart.tall, .bar-labels.tall, .bar-ok.soft, .bar-value, button.radio</p><div class="g-demo g-col">
     <div class="row"><span class="rule-tag">secrets-paths</span><span class="pill bad fixed">✕ deny</span><span class="pill ok fixed">✓ allow</span><span class="pill sev-critical">Critical</span></div>
     <div class="row"><span class="live-badge" role="status"><span class="dot" aria-hidden="true"></span>Streaming · 41 calls/min</span><span class="live-badge paused" role="status"><span class="dot" aria-hidden="true"></span>Paused · 3 new</span><span class="info-badge">No secret value ever reaches this console</span></div>
     <div class="code compact g-w"><pre class="code-text"><span class="code-line"><span class="p">$ </span>openmoat cloud enrol acme-labs</span></pre><span class="tb">to build</span><button class="cp primary" type="button">Copy</button></div>
     <div class="code g-w"><pre class="code-text"><span class="code-line"><span class="p">$ </span>openmoat mcp wrap internal-wiki<span class="d">  # runs it through openmoat mcp proxy</span></span><span class="code-line"><span class="p">$ </span>openmoat mcp accept internal-wiki</span></pre><button class="cp" type="button">Copy</button></div>
     <div class="g-w"><div class="bar-chart tall" role="img" aria-label="Decisions by agent"><span class="axis" style="top: 18px;">30k</span><div class="bar"><span class="bar-value">29,804</span><span class="bar-ok" style="height: 185px;"></span></div><div class="bar"><span class="bar-value">9,112</span><span class="bar-ok soft" style="height: 56px;"></span></div></div><div class="bar-labels tall"><span>Claude Code</span><span>Codex</span></div></div>
-    <ol class="setup-steps g-w"><li class="setup-step done"><span class="mark" aria-hidden="true">✓</span><span class="text"><span class="name">First decision</span><span class="act">today 14:04</span></span></li><li class="setup-step optional"><span class="mark" aria-hidden="true">4</span><span class="text"><span class="name">Invite to make it a team</span><span class="act">optional · <a href="#s-controls">Invite ›</a></span></span></li></ol>
     <div class="col g-w" role="radiogroup" aria-label="Plan"><button class="radio on" type="button" role="radio" aria-checked="true"><span class="dot" aria-hidden="true"></span><span>Teams</span></button></div>
   </div></div>
 
@@ -514,7 +501,7 @@
     </div>
     <div class="box" style="position: relative; height: 260px; overflow: hidden;">
       <div class="modal-backdrop" role="presentation" style="position: absolute; padding: 24px;">
-        <div class="dialog" role="dialog" aria-label="Revoke token (sample)">
+        <div class="dialog narrow" role="dialog" aria-label="Revoke token (sample)">
           <h2 class="dialog-title">Revoke token</h2>
           <p class="dialog-sub">The machine stops sending to Acme Labs.</p>
           <div class="dialog-body"><p class="sub">It keeps checking every call on the machine.</p></div>
@@ -522,13 +509,23 @@
         </div>
       </div>
     </div>
+    <div class="box" style="position: relative; height: 260px; overflow: hidden;">
+      <div class="modal-backdrop" role="presentation" style="position: absolute; padding: 24px;">
+        <div class="dialog roomy" role="dialog" aria-label="Change member role (sample)">
+          <h2 class="dialog-title">Change member role</h2>
+          <p class="dialog-sub">You are changing the role for <b>ravi@acme.example</b>.</p>
+          <div class="dialog-actions"><button class="btn2" type="button">Cancel</button><button class="btn dis" type="button" aria-disabled="true">Change role</button></div>
+        </div>
+      </div>
+    </div>
     <div class="box" style="position: relative; height: 220px; overflow: hidden;">
       <div class="drawer-backdrop" role="presentation" style="position: absolute;"></div>
       <aside class="drawer" aria-label="Finding (sample)" style="position: absolute;"><h2 class="dialog-title">Finding</h2><p class="sub">A secret read was denied.</p><div class="drawer-foot"><button class="btn2" type="button">Close</button></div></aside>
     </div>
-    <div class="box" style="position: relative; height: 150px; overflow: hidden;">
+    <div class="box" style="position: relative; height: 200px; overflow: hidden;">
       <div class="toast-stack" style="position: absolute;">
-        <div class="toast" role="status"><span class="toast-icon" aria-hidden="true">✓</span><span class="toast-text"><span class="toast-title">Changes saved</span><span class="toast-sub">Machines pick it up within a minute.</span></span></div>
+        <div class="toast" role="status"><span class="toast-text"><span class="toast-title">Changes saved</span><span class="toast-sub">Machines pick it up within a minute.</span></span></div>
+        <div class="toast warn" role="status"><span class="toast-icon" aria-hidden="true">!</span><span class="toast-text"><span class="toast-title">Saved on 3 of 4 machines</span></span></div>
       </div>
     </div>
   </div></div>
@@ -779,13 +776,13 @@
   var COLOURS = [
     '--bg', '--bg-2', '--surface', '--surface-2', '--strip', '--row-selected', '--line', '--line-2', '--line-soft',
     '--control-ring', '--menu-line', '--th-bg', '--danger-soft', '--danger-soft-ink',
-    '--sidebar', '--sidebar-line', '--sidebar-field', '--nav-selected', '--nav-hover', '--scrim',
+    '--sidebar', '--sidebar-line', '--sidebar-field', '--sidebar-hover', '--sidebar-selected', '--nav-selected', '--nav-hover', '--scrim',
     '--ink', '--ink-2', '--muted', '--faint', '--quiet',
     '--accent', '--accent-strong', '--accent-soft', '--accent-tint', '--accent-wash', '--accent-wash-line', '--accent-line', '--accent-halo', '--glow',
-    '--button', '--button-hover', '--on-button', '--focus',
+    '--button', '--button-hover', '--on-button', '--action', '--action-hover', '--on-action', '--action-off', '--on-action-off', '--button-ink', '--button-line', '--focus',
     '--logo-green', '--logo-blue', '--logo-eye', '--logo-pupil', '--knob',
     '--chart', '--chart-2', '--chart-3',
-    '--allow', '--allow-bg', '--allow-line', '--review', '--review-bg', '--review-line', '--review-ink',
+    '--allow', '--allow-bg', '--allow-line', '--allow-dot', '--review', '--review-bg', '--review-line', '--review-ink',
     '--deny', '--deny-bg', '--deny-line', '--deny-strong', '--on-deny',
     '--defer', '--defer-bg', '--draft-line', '--info', '--info-bg', '--info-line', '--on-info', '--info-ink',
     '--avatar-1', '--avatar-2', '--avatar-3', '--avatar-4', '--avatar-5', '--avatar-6', '--avatar-7', '--on-avatar',
@@ -797,17 +794,17 @@
   var SHADOWS = ['--shadow-sm', '--shadow', '--shadow-lg', '--shadow-term', '--shadow-card', '--shadow-raised', '--shadow-popover', '--shadow-modal', '--shadow-dialog', '--shadow-menu', '--shadow-palette'];
   var VALUES = [
     '--font', '--mono', '--font-app', '--mono-app',
-    '--text-xs', '--text-tiny', '--text-meta', '--text-small', '--text-sm', '--text-body', '--text-md', '--text-lg', '--text-auth-title', '--text-kpi',
+    '--text-xs', '--text-tiny', '--text-meta', '--text-small', '--text-secondary', '--lh-secondary', '--text-button', '--text-sm', '--text-body', '--text-md', '--text-lg', '--text-auth-title', '--text-kpi',
     '--h1', '--h1-page', '--h2', '--track-tight', '--track-title', '--track-label', '--track-eyebrow',
     '--h1-app', '--lh-h1-app', '--weight-h1-app', '--track-h1-app', '--h2-app', '--lh-h2-app', '--text-lead', '--lh-lead', '--lh-body', '--lh-meta',
-    '--text-kpi-app', '--lh-kpi-app', '--text-dialog-title', '--lh-dialog-title', '--text-th', '--weight-th', '--lh-nav-label', '--h1-setup', '--lh-h1-setup',
-    '--h-record', '--lh-h-record', '--weight-title', '--weight-strong', '--track-badge',
-    '--radius-card', '--radius-dialog', '--radius-table', '--radius-menu', '--radius-control', '--radius-item',
-    '--card-pad', '--dialog-pad', '--menu-pad', '--dialog-w', '--dialog-w-wide', '--drawer-w', '--detail-label', '--icon-sm',
+    '--text-kpi-app', '--lh-kpi-app', '--text-dialog-title', '--lh-dialog-title', '--text-dialog-title-sm', '--lh-dialog-title-sm', '--text-th', '--weight-th', '--lh-nav-label', '--h1-setup', '--lh-h1-setup', '--weight-h1-setup',
+    '--h-record', '--lh-h-record', '--weight-title', '--weight-strong', '--weight-button', '--weight-pill', '--track-badge',
+    '--radius-card', '--radius-dialog', '--radius-table', '--radius-menu', '--radius-control', '--radius-button', '--radius-item',
+    '--card-pad', '--dialog-pad', '--menu-pad', '--dialog-w', '--dialog-w-narrow', '--dialog-w-roomy', '--dialog-w-wide', '--drawer-w', '--detail-label', '--icon-sm',
     '--ease-out', '--dur-exit', '--dur-hover', '--dur-pop', '--dur-fade', '--dur-slide', '--dur-dialog',
     '--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7', '--space-8', '--space-9',
     '--radius-xs', '--radius-sm', '--radius-md', '--radius', '--radius-lg', '--radius-pill',
-    '--control-h', '--control-h-md', '--btn-h', '--field-h', '--control-h-lg', '--row-h', '--row-h-dense', '--row-h-two', '--head-row-h', '--avatar-sm', '--tag-h', '--mark-sm', '--mark-md', '--mark-ml', '--mark-lg', '--mark-xl', '--nav-w', '--rail-w', '--nav-item-h', '--top-bar-h', '--menu-item-h', '--auth-w',
+    '--control-h', '--control-h-md', '--btn-h', '--btn-h-action', '--field-h', '--control-h-lg', '--row-h', '--row-h-dense', '--row-h-two', '--head-row-h', '--avatar-sm', '--tag-h', '--mark-sm', '--mark-md', '--mark-ml', '--mark-lg', '--mark-xl', '--nav-w', '--rail-w', '--nav-item-h', '--nav-sub-h', '--top-bar-h', '--menu-item-h', '--auth-w',
     '--dur-1', '--dur-2', '--dur-3', '--dur-loop', '--ease', '--page-max'
   ];
   function swatch(name, kind) {

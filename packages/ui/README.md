@@ -161,28 +161,32 @@ body text).
 | `--surface-2` | `#f3f4f6` | `#1e222a` | insets: command lines, tab tracks, hover |
 | `--strip` | `#f9fafb` | `#13161b` | table header bands, the sign-in card's foot, key hints |
 | `--row-selected` | `#eef7f2` | `#132a1f` | a selected table row (`tr.sel`) |
-| `--line` | `rgba(0, 9, 50, 0.12)` | `#2a2f37` | a card's and a table frame's 1px border, dividers |
-| `--line-2` | `#d1d5db` | `#3a404a` | radio dots, dashed empty states |
-| `--line-soft` | `#f0f1f3` | `#23272e` | table row dividers, chart grid lines |
-| `--control-ring` | `rgba(0, 6, 46, 0.2)` | `rgba(255, 255, 255, 0.16)` | the 1px inset ring of a secondary button, a field (`.in`), a select and the search field; the dashed "+ Filter" chip |
+| `--line` | `#e4e7ec` | `#2a2f37` | a card's and a table frame's 1px border, dividers |
+| `--line-2` | `#d0d5dd` | `#3a404a` | radio dots, dashed empty states |
+| `--line-soft` | `#eaecf0` | `#23272e` | table row dividers, chart grid lines |
+| `--button-line` | `#d0d5dd` | `#3a404a` | the 1px inset ring of a secondary button (`.btn2`) |
+| `--button-ink` | `#344054` | `#d1d5db` | a secondary button's letters, and a pending primary's |
+| `--control-ring` | `#d0d5dd` | `rgba(255, 255, 255, 0.16)` | the 1px inset ring of a field (`.in`), a select and the search field; the dashed "+ Filter" chip |
 | `--menu-line` | `rgba(0, 0, 47, 0.15)` | `rgba(255, 255, 255, 0.1)` | a menu's separator (`.menu-sep`, `.shell-menu-div`) |
 | `--th-bg` | `rgba(0, 0, 85, 0.024)` | `rgba(255, 255, 255, 0.03)` | a table's header row (`.tbl th`) |
 | `--danger-soft` / `--danger-soft-ink` | `#fff7f8` / `#c3264c` | `#3b1220` / `#fda4af` | the danger button (`.btnd`): a pale red fill, red letters |
-| `--sidebar` | `#ffffff` | `#0f1115` | the shell's white sidebar and rail |
-| `--sidebar-line` | `#e5e7eb` | `#2a2f37` | the sidebar's 1px edge, its footer's line, the rail's dividers |
-| `--sidebar-field` | `#f3f4f6` | `#1e222a` | a count's pill on a nav row |
-| `--nav-selected` | `#efeff1` | `#262b33` | the selected nav row, an open menu's button |
-| `--nav-hover` | `#f5f5f6` | `#1e222a` | a nav row or menu item on hover |
-| `--scrim` | `rgba(17, 24, 39, 0.2)` | `rgba(0, 0, 0, 0.5)` | the page behind a dialog, a drawer or the palette |
+| `--sidebar` | `#f2f4f7` | `#0f1115` | the shell's grey sidebar and rail |
+| `--sidebar-line` | `#e4e7ec` | `#2a2f37` | the sidebar's 1px edge, the line under its top row, the rail's dividers, the frame of Search and of the shell's marks |
+| `--sidebar-field` | `#eaecf0` | `#1e222a` | a count's pill on a nav row, a mark in the switcher |
+| `--sidebar-hover` | `#e4e7ec` | `#1e222a` | a sidebar row on hover |
+| `--sidebar-selected` | `#e4e7ec` | `#262b33` | the current sidebar row |
+| `--nav-selected` | `#efeff1` | `#262b33` | an open menu's button |
+| `--nav-hover` | `#f5f5f6` | `#1e222a` | a menu item on hover, the switcher's current workspace |
+| `--scrim` | `rgba(29, 41, 57, 0.2)` | `rgba(0, 0, 0, 0.5)` | the page behind a dialog, a drawer or the palette |
 
 ### Text
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--ink` | `#111827` | `#f3f4f6` | headings and main text |
-| `--ink-2` | `#374151` | `#d1d5db` | body text, table cells, labels |
-| `--muted` | `#5f6673` | `#9ca3af` | secondary text: a page's grey sentence (`.sub`), a detail row's label, a dialog's sub line (not `#6b7280`, see Deviations) |
-| `--quiet` | `#4b5563` | `#c4c9d1` | the quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
+| `--ink` | `#1d2939` | `#f3f4f6` | headings and main text |
+| `--ink-2` | `#344054` | `#d1d5db` | body text, table cells, labels |
+| `--muted` | `#667085` | `#9ca3af` | secondary text: a page's grey sentence (`.sub`), a detail row's label, a dialog's sub line (on a selected list row, `--quiet`; see Deviations) |
+| `--quiet` | `#475467` | `#c4c9d1` | the quiet grey: `.btn2.quiet`, `.quiet-action`, a `.seg` choice not chosen |
 | `--faint` | `#646a76` | `#9ca3af` | the least important text (not `#9ca3af`, see Deviations); on the page, cards, strips, `--surface-2`, a hovered list item, a selected row and the amber tint |
 
 ### Brand, actions and focus
@@ -198,7 +202,9 @@ body text).
 | `--accent-line` | `#b7dfc9` | `#22553b` | the chosen chip's border |
 | `--accent-halo` | `rgba(31, 122, 79, 0.1)` | `rgba(95, 211, 154, 0.18)` | the ring round the current set-up step |
 | `--glow` | `rgba(31, 122, 79, 0.13)` | `rgba(95, 211, 154, 0.1)` | the green glow behind the sign-in card |
-| `--button` | `#1f7a4f` | `#5fd39a` | the primary button, the avatar |
+| `--button` | `#1f7a4f` | `#5fd39a` | the sign-in and set-up pages' green button (`.btn.lg`), the website's `.btn-primary`, the avatar |
+| `--action` / `--action-hover` / `--on-action` | `#344054` / `#1d2939` / `#ffffff` | `#e4e7ec` / `#ffffff` / `#111827` | the console's primary button (`.btn`): its fill, on hover, its letters |
+| `--action-off` / `--on-action-off` | `#eaecf0` / `#667085` | `#262b33` / `#9ca3af` | the console's primary, disabled (a pending one keeps `--button-ink` letters) |
 | `--button-hover` | `#165c3b` | `#a7f0c9` | the primary button on hover |
 | `--on-button` | `#ffffff` | `#052e16` | text on the primary button |
 | `--focus` | `#0f6e8c` | `#7dd3fc` | the keyboard focus ring |
@@ -214,7 +220,8 @@ tiles and state icons use the set. The classes call them `ok`, `warn`, `bad`, `i
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--allow` / `--allow-bg` / `--allow-line` | `#1f7a4f` / `#e7f5ee` / `#b7dfc9` | `#86efac` / `#0f2e1f` / `#22553b` | ok, allowed, healthy |
+| `--allow` / `--allow-bg` / `--allow-line` | `#067647` / `#ecfdf3` / `#abefc6` | `#86efac` / `#0f2e1f` / `#22553b` | ok, allowed, healthy |
+| `--allow-dot` | `#17b26a` | `#86efac` | the dot of an ok pill (`.pill.ok .dot`) |
 | `--review` / `--review-bg` / `--review-line` | `#a94e08` / `#fdf3e1` / `#f6d8a8` | `#fcd34d` / `#33270d` / `#5c4415` | warn, held for review, a hold's countdown (not `#b45309`, see Deviations) |
 | `--review-ink` | `#92400e` | `#fcd34d` | text on `--review-bg` in the shell: the "waiting" badge, the elevation line |
 | `--deny` / `--deny-bg` / `--deny-line` | `#be123c` / `#fde8ec` / `#f3c6cf` | `#fda4af` / `#3b1220` / `#6b2236` | bad, denied, an error |
@@ -302,9 +309,11 @@ uses a white ring and black layers of the same shapes.
 | `--mono` | `'Geist Mono', ui-monospace, …` | code; inside the app's surfaces it points to `--mono-app` |
 | `--font-app` | `Inter, system-ui, -apple-system, 'Segoe UI', …` | the app's text |
 | `--mono-app` | `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace` | the app's code |
-The product has one type scale and nothing else: 12/16 small text, 14/20 body, 16/22 a
-card title, 18/26 a dialog title, 20/26 a record's name, 24/32 a page title. Titles are
-700; buttons, an active tab, the current nav row, a table head and a form label are 600.
+The product has one type scale, the console boards', and nothing else: 12/16 small text
+and a table head (500), 13/18 secondary text (an address under a name, a count, a
+description) and a button's label (500), 14/20 body and a card title, 16/24 a short
+confirm's title, 18/28 a dialog title, 20/26 a record's name, 24/32 a page title. Titles
+are 600; an active tab, the current nav row and a form label are 600.
 The older size names below all land on one of these sizes, so CSS written against them
 follows the scale; new CSS uses `--text-body`, `--text-meta` and the title tokens.
 
@@ -313,7 +322,9 @@ follows the scale; new CSS uses `--text-body`, `--text-meta` and the title token
 | `--text-xs` | `12px` | small labels, nav sections (was 11px) |
 | `--text-tiny` | `12px` | key hints, the note under the sign-in card (was 11.5px) |
 | `--text-meta` | `12px` | small text: badges, chips, KPI foot lines (12/16 with `--lh-meta`) |
-| `--text-small` | `12px` | `.sm`, KPI labels, the copy button (was 12.5px) |
+| `--text-small` | `12px` | KPI labels, the copy button (was 12.5px) |
+| `--text-secondary` / `--lh-secondary` | `13px` / `18px` | secondary text: `.meta`, `.sm` |
+| `--text-button` | `13px` | a button's label (`.btn`, `.btn2`, `.btnd`, `.btnd2`; 500) |
 | `--text-sm` | `14px` | the same as `--text-body` (was 13px) |
 | `--text-body` | `14px` | the app's body: buttons, tables, menu items, inputs, banners (14/20 with `--lh-body`) |
 | `--text-md` | `14px` | the same as `--text-body` |
@@ -331,20 +342,24 @@ change unnoticed.
 | Token | Value | Use |
 |---|---|---|
 | `--h1-app` / `--lh-h1-app` | `24px` / `32px` | `.h1`, the page title |
-| `--weight-h1-app` / `--track-h1-app` | `700` / `-0.01em` | `.h1` |
-| `--h-record` / `--lh-h-record` | `20px` / `26px` | `.h-record`, a record's name on its own page (700, -0.01em) |
-| `--h2-app` / `--lh-h2-app` | `16px` / `22px` | `.h2` and `.st`, a section or card title (700) |
-| `--weight-title` | `700` | every title: card, dialog, record, empty state |
-| `--weight-strong` | `600` | buttons, an active tab, a table head, a form label, a badge |
+| `--weight-h1-app` / `--track-h1-app` | `600` / `-0.01em` | `.h1` |
+| `--h-record` / `--lh-h-record` | `20px` / `26px` | `.h-record`, a record's name on its own page (600, -0.01em) |
+| `--h2-app` / `--lh-h2-app` | `14px` / `20px` | `.h2` and `.st`, a section or card title (600) |
+| `--weight-title` | `600` | every title: card, dialog, record, empty state |
+| `--weight-strong` | `600` | the sign-in pages' and the website's buttons, an active tab, a table head, a form label, a badge |
+| `--weight-button` | `500` | a button's label (`.btn`, `.btn2`, `.btnd`, `.btnd2`) |
+| `--weight-pill` | `500` | a pill's word (`.pill`) |
 | `--track-badge` | `0.01em` | a badge's letters (`.pill`) |
 | `--text-lead` / `--lh-lead` | `14px` / `20px` | `.lead`, the line under an auth title; the 44px button and field |
 | `--lh-body` | `20px` | body text, table cells, `.sub` (with `--text-body` 14px) |
 | `--lh-meta` | `16px` | `.meta`, `.lbl`, pills, field hints (with `--text-meta` 12px) |
 | `--text-kpi-app` / `--lh-kpi-app` | `20px` / `26px` | a number in the KPI strip |
-| `--text-dialog-title` / `--lh-dialog-title` | `18px` / `26px` | a dialog's title (`.dialog-title`, 700) |
-| `--text-th` / `--weight-th` | `14px` / `600` | a table's header row (`.tbl th`), on `--th-bg` |
+| `--text-dialog-title` / `--lh-dialog-title` | `18px` / `28px` | a dialog's title (`.dialog-title`, 600) |
+| `--text-dialog-title-sm` / `--lh-dialog-title-sm` | `16px` / `24px` | a narrow dialog's title (`.dialog.narrow`, a short confirm) |
+| `--text-th` / `--weight-th` | `12px` / `500` | a table's header row (`.tbl th`), on `--th-bg` |
 | `--lh-nav-label` | `16px` | a sidebar group's 12px label (`.nav-group-label`) |
 | `--h1-setup` / `--lh-h1-setup` | `24px` / `32px` | a set-up page's title: the page title's size |
+| `--weight-h1-setup` | `700` | a set-up page's title keeps the set-up boards' 700 |
 | `--track-tight` | `-0.03em` | letter spacing of large titles |
 | `--track-title` | `-0.02em` | `.h1`, KPI values |
 | `--track-label` | `0.08em` | `.lbl`, table headers, nav sections |
@@ -357,7 +372,7 @@ change unnoticed.
 | `--space-1` … `--space-9` | `4px`, `8px`, `12px`, `16px`, `24px`, `32px`, `48px`, `64px`, `96px` |
 | `--radius-xs` | `6px`: key hints, the copy button, the workspace mark |
 | `--radius-sm` | `8px`: buttons, inputs, nav items |
-| `--radius-md` | `10px`: banners, the command box, radio cards |
+| `--radius-md` | `10px`: banners, the command box, radio cards, toasts |
 | `--radius` | `12px`: cards, panels, terminals, every menu, picker and dialog |
 | `--radius-lg` | `14px`: the sign-in card |
 | `--radius-pill` | `999px`: pills and chips |
@@ -365,18 +380,21 @@ change unnoticed.
 | `--radius-dialog` | `12px`: a dialog (`.dialog`) |
 | `--radius-table` | `8px`: a table's frame (`.tbl-frame`) |
 | `--radius-menu` | `8px`: every menu, sub-menu, picker list and toast |
-| `--radius-control` | `6px`: a button, a field, a select, the search field |
+| `--radius-control` | `6px`: a field, a select, the search field, the sign-in pages' 44px button |
+| `--radius-button` | `8px`: a button |
 | `--radius-item` | `4px`: a row inside a menu |
 | `--card-pad` | `24px`: inside a card |
 | `--dialog-pad` | `24px`: inside a dialog |
 | `--menu-pad` | `4px`: inside a menu, its rows inset |
 | `--dialog-w` / `--dialog-w-wide` | `540px` / `720px`: a dialog, a wide one |
+| `--dialog-w-narrow` / `--dialog-w-roomy` | `440px` / `600px`: a narrow dialog (a short confirm), a roomy one (a list of choices) |
 | `--drawer-w` | `460px`: the drawer |
 | `--detail-label` | `200px`: the label column of a record's read-only rows (`.kv`) |
 | `--icon-sm` | `16px`: an icon in a menu row or a button |
 | `--control-h` | `40px`: the website's 40px buttons (`.btn-primary`, `.btn-ghost`) |
 | `--control-h-md` | `38px`: the older 38px buttons (no part uses it now) |
 | `--btn-h` | `32px`: `.btn`, `.btn2`, `.btnd`, `.btnd2` |
+| `--btn-h-action` | `36px`: `.action`, a page's main action, and a dialog's buttons |
 | `--field-h` | `32px`: `.in`, `.select`, `.search` |
 | `--control-h-lg` | `44px`: `.btn.lg`, `.in.lg` (sign-in and set-up) |
 | `--head-row-h` | `44px`: a table header row |
@@ -390,9 +408,10 @@ change unnoticed.
 The mark sizes one by one: `--mark-sm` 20px (the sidebar), `--mark-md` 24px (the menu's
 rows, the rail), `--mark-ml` 28px, `--mark-lg` 32px (the menu's head), `--mark-xl` 40px
 (a page). A mark's corners are a quarter of its side and its letter 0.55 of it.
-| `--nav-w` | `232px`: the sidebar |
+| `--nav-w` | `240px`: the sidebar |
 | `--rail-w` | `64px`: the sidebar collapsed to its rail |
-| `--nav-item-h` | `32px`: a nav row (radius `--radius-xs`) |
+| `--nav-item-h` | `36px`: a nav row (radius `--radius-sm`) |
+| `--nav-sub-h` | `32px`: a page's row inside a nav folder |
 | `--top-bar-h` | `56px`: the top bar, and the sidebar's top row |
 | `--menu-item-h` | `32px`: a row of every menu (`.menu-item`, `.shell-menu-item`, `.picker-option`) |
 | `--auth-w` | `400px`: the sign-in card |
@@ -413,7 +432,7 @@ transform move.
 | `--dur-exit` | `100ms` | a menu, picker list or sub-menu closing (a fade) |
 | `--dur-hover` | `120ms` | hover and press colours |
 | `--dur-pop` | `160ms` | a menu, popover, picker list or tooltip opening: fade in, `translateY(-4px) scale(.97)` to none (from `+4px` when it opens upward) |
-| `--dur-fade` | `200ms` | a backdrop fading in; a toast rising |
+| `--dur-fade` | `200ms` | a backdrop fading in; a toast dropping in |
 | `--dur-slide` | `240ms` | the drawer sliding in from the right |
 | `--dur-dialog` | `300ms` | a dialog opening: fade in, `translateY(5px) scale(.97)` to none |
 | `--dur-1` | `150ms` | the website's hover and press |
@@ -500,7 +519,8 @@ grids fall to one column under 720px.
 Used on: every account and console page; the website's sign-in pages for the 38px secondary buttons.
 
 ```html
-<button class="btn" type="button">Upgrade</button>              <!-- primary, 32px -->
+<button class="btn" type="button">Upgrade</button>              <!-- primary: dark grey, 32px -->
+<button class="btn action" type="button">Invite team members</button>  <!-- a page's main action, 36px -->
 <button class="btn2" type="button">Export</button>              <!-- secondary: a 1px inset ring -->
 <button class="btnd" type="button">Delete organisation</button> <!-- danger: pale red fill, red letters -->
 <button class="btnd2" type="button">Revoke token</button>       <!-- danger, a red ring -->
@@ -508,15 +528,18 @@ Used on: every account and console page; the website's sign-in pages for the 38p
 <button class="btn" type="button" aria-busy="true">Saving…</button>   <!-- pending -->
 <button class="btn btn-block" type="button">Continue</button>  <!-- full width -->
 <button class="btn2 quiet" type="button">Decline and open case</button>  <!-- ghost: no ring -->
-<button class="btn lg" type="button">Continue</button>          <!-- 44px -->
+<button class="btn lg" type="button">Continue</button>          <!-- the sign-in pages' green one, 44px -->
 ```
 
-`.dis`, `disabled` or `aria-disabled="true"` dims a button. `aria-busy="true"` puts a
+`.dis`, `disabled` or `aria-disabled="true"` dims a button (the console's primary turns grey instead). `aria-busy="true"` puts a
 spinner before its label (it turns only when motion is allowed); keep the label, and
 change it to say what is happening.
 
-A button is 32px, 600 14/20, with `--radius-control` (6px) corners and no border: the
-secondary one draws a 1px inset `--control-ring`; colours change in `--dur-hover` on
+A button is 32px, 500 13px, with `--radius-button` (8px) corners and no border. The
+primary one is the console's dark grey (`--action`); disabled, it turns to a grey fill
+(`--action-off`) instead of dimming, and pending keeps that fill with dark letters. The
+secondary one draws a 1px inset `--button-line` around `--button-ink` letters. `.action`
+makes any of them 36px, a page's main action; a dialog's buttons are 36px too. Colours change in `--dur-hover` on
 `--ease-out`. `.lg` is the
 44px one of the sign-in and set-up pages. The website's 40px buttons are
 `.btn.btn-primary` and `.btn.btn-ghost`; `.btn-sm` brings any of them to 32px:
@@ -540,7 +563,7 @@ Used on: every account and console page.
 
 `--card-pad` (24px) of padding, `--radius-card` (12px) corners and a 1px `--line`
 border, no shadow. `.card.flush` (or `.card-flush`) has no padding, for a table or rows
-that run to its edges. `.card-title` is a card's 16/22 700 title; `.card-sub` the line
+that run to its edges. `.card-title` is a card's 14/20 600 title; `.card-sub` the line
 under it.
 
 ### Fields: `.field` `.in`
@@ -599,7 +622,7 @@ Used on: every account and console page.
 <span class="pill line">on the machine</span>     <!-- outlined, on white -->
 ```
 
-A pill (a badge) is 20px, 600 12/16 with `--track-badge`. `.warn` writes in
+A pill (a badge) is 20px, 500 12/16 (`--weight-pill`) with `--track-badge`. `.warn` writes in
 `--review-ink` on its tint.
 
 A status dot is the quieter form, an 8px dot before plain text:
@@ -665,7 +688,7 @@ Used on: the account pages' tables, every console list.
 ```
 
 The table: a `--head-row-h` (44px) header on `--th-bg`, its sentence-case labels
-`--text-th` (14px) at `--weight-th` (600); 14/20 cells in `--row-h` (52px) rows
+`--text-th` (12px) at `--weight-th` (500); 14/20 cells in `--row-h` (52px) rows
 (`.tbl.dense`: 36px; `tr.two`, a row with two lines, at least `--row-h-two`, 64px); a soft line between rows and none
 under the last. `.tbl-frame` puts a table in a 1px `--line` frame with
 `--radius-table` (8px) corners, outside a card. A row that opens a record is
@@ -777,7 +800,7 @@ Used on: device authorisation.
 
 ## Console parts
 
-### The shell: `.app-shell` `.skip-link` `.side-nav` `.side-top` `.scrolled` `.side-brand` `.side-logo` `.side-product` `.side-btn` `.nav-scroll` `.nav-group` `.nav-group-label` `.nav-item` `.nav-label` `.nav-badge` `.nav-tag` `.nav-skel` `.ws-control` `.ws-button` `.ws-title` `.elev-line` `.top-bar` `.top-crumbs` `.top-actions` `.quiet-action` `.top-tools` `.top-search` `.top-icon` `.top-dot` `.top-avatar` `.ws-mark` `.avatar` `.main`
+### The shell: `.app-shell` `.skip-link` `.side-nav` `.side-top` `.side-brand` `.side-logo` `.side-product` `.side-btn` `.nav-scroll` `.nav-group` `.nav-group-label` `.nav-item` `.nav-label` `.nav-badge` `.nav-folder` `.nav-chev` `.nav-folder-list` `.nav-sub` `.nav-skel` `.ws-control` `.ws-button` `.ws-title` `.elev-line` `.top-bar` `.top-workspace` `.top-crumbs` `.top-actions` `.quiet-action` `.top-tools` `.top-search` `.top-icon` `.top-dot` `.top-avatar` `.ws-mark` `.avatar` `.main`
 
 Used on: the console shell, open, collapsed and with an elevation.
 
@@ -792,26 +815,25 @@ Used on: the console shell, open, collapsed and with an elevation.
     <div class="nav-scroll">
       <div class="nav-group" role="group" aria-label="Home">
         <a class="nav-item" href="/" aria-current="page"><svg …></svg><span class="nav-label">Inbox</span><span class="nav-badge">6</span></a>
-        <a class="nav-item nav-sub" href="/analytics/usage"><span class="nav-label">Usage</span></a>
       </div>
-      <div class="nav-group" role="group" aria-labelledby="g-control">
-        <p class="nav-group-label" id="g-control">Control</p>
-        <a class="nav-item" href="/approvals"><svg …></svg><span class="nav-label">Approvals</span><span class="nav-badge wait">3</span></a>
-        <a class="nav-item" href="/groups"><svg …></svg><span class="nav-label">Groups</span><span class="nav-tag">Business</span></a>
+      <div class="nav-group" role="group" aria-labelledby="g-team">
+        <p class="nav-group-label" id="g-team">Team</p>
+        <button class="nav-item nav-folder" type="button" aria-expanded="true" aria-controls="f-audit"><svg …></svg><span class="nav-label">Audit</span><span class="nav-chev">…</span></button>
+        <div class="nav-folder-list" id="f-audit"><a class="nav-item nav-sub" href="/activity" aria-current="page"><span class="nav-label">Activity log</span></a></div>
       </div>
     </div>
     <div class="ws-control">
       <div class="elev-line" role="status">…<span><b>Admin</b> · 1 h 12 min left</span><button type="button">End now</button></div>
-      <button class="ws-button" type="button" aria-haspopup="menu" aria-expanded="false"><span class="ws-mark md" aria-hidden="true">A</span>
-        <span class="ws-name"><span class="ws-title">Acme Labs</span><span class="ws-sub">Teams · 6 members</span></span><span class="ws-chev">…</span></button>
+      <button class="ws-button" type="button" aria-haspopup="menu" aria-expanded="false"><span class="ws-mark plain md" aria-hidden="true">A</span>
+        <span class="ws-name"><span class="ws-title">Acme Labs</span></span><span class="ws-chev">…</span></button>
     </div>
   </nav>
   <div class="app-body">
     <header class="top-bar">
-      <nav class="top-crumbs" aria-label="Breadcrumb"><a href="/">Acme Labs</a><span class="sep">/</span><span aria-current="page">Inbox</span></nav>
+      <button class="top-workspace" type="button" aria-label="Switch workspace" aria-haspopup="menu" aria-expanded="false">Acme Labs…</button>
       <div class="top-actions"><a class="quiet-action" href="/connect">…Protect a machine</a></div>
       <div class="top-tools">
-        <button class="top-search" type="button" aria-label="Search, shortcut Command K">…<span>Search</span><kbd>⌘K</kbd></button>
+        <button class="top-search" type="button" aria-label="Search, shortcut Command K">…<span>Search</span></button>
         <button class="top-icon" type="button" aria-label="Notifications, 5 unread">…<span class="top-dot" aria-hidden="true"></span></button>
         <button class="avatar md top-avatar a5" type="button" aria-label="Your profile: Maya R." aria-haspopup="menu" aria-expanded="false">MR</button>
       </div>
@@ -821,35 +843,36 @@ Used on: the console shell, open, collapsed and with an elevation.
 </div>
 ```
 
-The sidebar is `--nav-w` (232px) on `--sidebar` (white in the light theme), with a
-`--sidebar-line` border on its right. `.skip-link` is the first link on the page; it shows
+The sidebar is `--nav-w` (240px) on `--sidebar` (grey in the light theme), with a
+`--sidebar-line` border on its right; its rows hover and select on `--sidebar-hover` and
+`--sidebar-selected`. `.skip-link` is the first link on the page; it shows
 only on keyboard focus and moves focus to the `.main` region. `.side-top` is the fixed
 `--top-bar-h` (56px) row: `.side-brand` links home with the 24px `.side-logo` and the
-`.side-product` name, and the 28px `.side-btn` collapses the sidebar. `.nav-scroll`
-scrolls the rows between the fixed top row and the fixed footer; once it scrolls, the top
-row gets `.scrolled`, a hairline under it. Rows sit in flat `.nav-group` groups, each
-named by a `.nav-group-label` (12px grey; the first group has none). `.nav-item` rows are
-`--nav-item-h` (32px), 14px, radius 6, with a 16px icon; the current one carries
-`aria-current="page"`, the `--nav-selected` fill and weight 600. `.nav-sub` indents a
-child row, `.nav-badge` is the count on the right (`.wait` the amber "waiting" one), and
-`.nav-tag` the plan a row needs; when a row is short of room the tag shrinks (cut with an
-ellipsis, its `title` naming the plan) and the label stays whole up to three quarters of
-the row. `.nav-skel` (with `.sec`) are the loading rows, made of `.skel` lines.
+`.side-product` name, and the 28px `.side-btn` collapses the sidebar; a hairline runs
+under it. `.nav-scroll` scrolls the rows between the fixed top row and the fixed footer.
+Rows sit in flat `.nav-group` groups, each named by a `.nav-group-label` (12px grey; the
+first group has none). `.nav-item` rows are `--nav-item-h` (36px), 14px at weight 500,
+radius 8, with a 16px icon; the current one carries `aria-current="page"` and the
+`--nav-selected` fill. `.nav-folder` is a row that is a button (Governance, Audit): its
+`.nav-chev` turns as it opens its `.nav-folder-list`, whose `.nav-sub` rows are
+`--nav-sub-h` (32px), weight 400, without an icon. `.nav-badge` is the grey count on the
+right. `.nav-skel` (with `.sec`) are the loading rows, made of `.skel` lines.
 
 `.ws-control` is the footer. `.ws-button` is the workspace button: a `.ws-mark`, the
-`.ws-name` holding the `.ws-title` and the `.ws-sub` line ("Teams · 6 members", or local
-mode's "This machine · read-only"), and `.ws-chev`. `.elev-line` is the amber
+`.ws-name` holding the `.ws-title` (and in local mode the `.ws-sub` line "This machine ·
+read-only"), and `.ws-chev`. `.elev-line` is the amber
 just-in-time elevation line above it.
 
 The top bar is `--top-bar-h` (56px) on `--bg` with a `--line` border under it.
-`.top-crumbs` is the 14px breadcrumb (`.sep` between, the title `aria-current="page"` at
+`.top-workspace` is the workspace's name that opens the switcher, and `.top-crumbs` a
+page's own 14px trail (`.sep` between, the title `aria-current="page"` at
 weight 500), `.top-actions` the page's actions, and `.quiet-action` a quiet
-text-and-icon action. `.top-tools` on the right holds `.top-search` (the "Search ⌘K"
-button), `.top-icon` icon buttons (the bell with its `.top-dot`, New) and the
+text-and-icon action. `.top-tools` on the right holds `.top-search` (the 200px framed
+"Search" button), the `.top-icon` bell with its `.top-dot`, and the
 `.top-avatar` that opens the profile menu. `.main` is the page, 40px from the sides.
 
 `.ws-mark` is a 20px workspace mark (`.md` 24px, `.ml` 28px, `.lg` 32px, `.xl` 40px, `.machine` this machine's
-grey square). `.avatar` is a person's initials in a circle (`.sm` 24px beside a name,
+grey square, `.plain` the shell's quiet one: the letter on a framed white square). `.avatar` is a person's initials in a circle (`.sm` 24px beside a name,
 `.md` 28px in the top bar), and `.a1`, `.a2`, `.a3`, `.a4`, `.a5`, `.a6` or `.a7` give it one of the
 seven `--avatar-*` fills; the app
 picks the fill from the person's name, so the same person always has the same colour
@@ -871,7 +894,7 @@ in ink (also inside a link) and a `.meta` line under it.
 
 The sidebar becomes a `--rail-w` (64px) rail with the same fixed top row and footer:
 40px-wide `.rail-btn` icons (`.ws` the workspace mark in the footer), a row with a count
-keeps a small `.rail-dot` (`.wait` amber), and groups are split by `.rail-div` inside a
+keeps a small `.rail-dot` (`.wait` amber), a folder's pages stand in its group, and groups are split by `.rail-div` inside a
 `.rail-group`. A rail button's `data-tip` is drawn beside it on hover and keyboard focus;
 its `aria-label` says the same, with the count.
 
@@ -880,7 +903,7 @@ its `aria-label` says the same, with the count.
   <nav class="side-nav" aria-label="Workspace">
     <div class="side-top"><button class="rail-btn" type="button" aria-label="Expand sidebar" data-tip="Expand sidebar">…</button></div>
     <div class="nav-scroll">
-      <div class="rail-group" role="group" aria-label="Control"><span class="rail-div"></span>
+      <div class="rail-group" role="group" aria-label="Policy"><span class="rail-div"></span>
         <a class="rail-btn" href="/approvals" aria-label="Approvals · 3 waiting" data-tip="Approvals · 3 waiting">…<span class="rail-dot wait" aria-hidden="true"></span></a></div>
     </div>
     <div class="ws-control"><button class="rail-btn ws" type="button" aria-haspopup="menu" aria-label="Workspace: Acme Labs">…</button></div>
@@ -888,37 +911,39 @@ its `aria-label` says the same, with the count.
 </div>
 ```
 
-### The shell's menus: `.shell-menu` `.profile` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-label` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.ws-row-text` `.ws-live` `.ws-tick` `.ws-filter`
+### The shell's menus: `.shell-menu` `.profile` `.shell-menu-head` `.shell-menu-title` `.shell-menu-meta` `.shell-menu-label` `.shell-menu-line` `.shell-menu-item` `.shell-menu-div` `.switcher` `.ws-row` `.ws-row-text` `.ws-row-name` `.ws-row-meta` `.ws-tick` `.ws-filter`
 
-Used on: the workspace menu, the profile menu, the New menu, the local menu. White,
+Used on: the workspace menu, the switcher, the profile menu, the local menu. White,
 `--radius-menu` (8px) corners, `--menu-pad` (4px) inside, `--shadow-popover`,
 `--menu-item-h` (32px) `.shell-menu-item` rows with `--radius-item` corners and 16px
 icons (`.accent` for a row in the accent colour, `.static` for a row that is not a
 control), `.shell-menu-div` separators in `--menu-line`, and `.shell-menu-label` a small
-grey label over a group ("Switch workspace"). Theme is one row, "Theme Light ›", that
+grey label over a group ("Workspaces"). Theme is one row, "Theme Light ›", that
 opens a sub-menu (`.menu-sub-wrap`, below). `.bottom` anchors it above the
-sidebar's footer, `.beside` beside the rail, `.profile` under the top bar's avatar,
-`.below` under the New icon and `.beside-top` beside the rail's top row. A workspace
-row's `.ws-row-text` holds its name and `.ws-live` line (`.waiting` amber), and
-`.ws-tick` marks the current one; `.ws-filter` is the filter field at 7 workspaces or
+sidebar's footer, `.beside` beside the rail, `.profile` under the top bar's avatar and
+`.switcher` under the workspace's name. A `.ws-row` (44px) holds its `.ws-row-text`: the
+`.ws-row-name` and the `.ws-row-meta` line ("Teams · 6 members"), and `.ws-tick` marks
+the current one; `.ws-filter` is the filter field at 7 workspaces or
 more.
 
 ```html
 <div class="shell-menu bottom" role="menu" aria-label="Workspace menu">
-  <div class="shell-menu-head"><span class="ws-mark lg" aria-hidden="true">A</span>
-    <span class="ws-row-text"><span class="shell-menu-title">Acme Labs</span><span class="shell-menu-meta">Teams · 6 members</span></span></div>
+  <div class="shell-menu-head"><span class="ws-mark plain xl" aria-hidden="true">A</span>
+    <span class="ws-row-text"><span class="shell-menu-title">Acme Labs</span><span class="shell-menu-meta">6 members</span></span></div>
   <div class="shell-menu-div" role="separator"></div>
-  <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="/acme-labs/settings">…Workspace settings</a></li></ul>
-  <div class="shell-menu-div" role="separator"></div>
-  <div class="shell-menu-label" id="ws-switch">Switch workspace</div>
+  <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="/acme-labs/settings">…Team settings</a></li></ul>
+</div>
+<div class="shell-menu switcher" role="menu" aria-label="Switch workspace">
+  <div class="shell-menu-label" id="ws-switch">Workspaces</div>
   <input class="in ws-filter" type="search" aria-label="Filter workspaces">
   <ul role="group" aria-labelledby="ws-switch"><li role="none">
-    <a class="shell-menu-item" role="menuitemradio" aria-checked="true" href="/acme-labs"><span class="ws-mark" aria-hidden="true">A</span>
-      <span class="ws-row-text"><span>Acme Labs</span><span class="ws-live waiting">2 waiting for you</span></span><span class="ws-tick">…</span></a></li></ul>
+    <a class="shell-menu-item ws-row" role="menuitemradio" aria-checked="true" href="/acme-labs"><span class="ws-mark plain ml" aria-hidden="true">A</span>
+      <span class="ws-row-text"><span class="ws-row-name">Acme Labs</span><span class="ws-row-meta">Teams · 6 members</span></span><span class="ws-tick">…</span></a></li></ul>
 </div>
 <div class="shell-menu profile" role="menu" aria-label="Your profile">
-  <div class="shell-menu-line shell-menu-meta">maya@acme.example</div>
-  <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="/account">…Account settings</a></li></ul>
+  <div class="shell-menu-head"><span class="avatar" aria-hidden="true">MR</span><span class="ws-row-text"><span class="shell-menu-title">Maya R.</span><span class="shell-menu-meta">maya@acme.example</span></span></div>
+  <ul role="none"><li role="none"><a class="shell-menu-item" role="menuitem" href="/account/profile">…Profile</a></li>
+    <li role="none"><a class="shell-menu-item" role="menuitem" href="/acme-labs/settings">…Settings</a></li></ul>
   <div class="shell-menu-item static">…Stop<span class="shell-menu-meta">Ctrl-C in the terminal</span></div>
 </div>
 ```
@@ -977,19 +1002,6 @@ Used on: the overview ("What needs attention").
 </div>
 ```
 
-### Set-up steps: `.setup-steps` `.setup-step`
-
-Used on: the overview, the empty Machines page.
-
-```html
-<ol class="setup-steps">
-  <li class="setup-step done"><span class="mark" aria-hidden="true">✓</span>
-    <span class="text"><span class="name">Install</span><span class="act">done on maya-mbp</span></span></li>
-  <li class="setup-step" aria-current="step"><span class="mark" aria-hidden="true">2</span>
-    <span class="text"><span class="name">Connect a machine</span><span class="act">Copy command ↓</span></span></li>
-</ol>
-```
-
 ### Empty state and state icon: `.empty` `.empty-title` `.state-icon`
 
 Used on: the console's page states, the empty Machines page, forgot password.
@@ -1005,7 +1017,7 @@ Used on: the console's page states, the empty Machines page, forgot password.
 `.state-icon` is a 48px rounded square in a status tint (`.ok`, `.warn`, `.bad`,
 `.info`, or grey); `.round` is the 44px circle of forgot password, `.lg` the 56px one of
 the empty Machines page. An empty state is centred, 48px 24px of padding: the icon, a
-16/22 700 `.empty-title`, one muted line at most 420px wide, and one action
+14/20 600 `.empty-title`, one muted line at most 420px wide, and one action
 (`.empty > .act`). `.empty.dashed` adds the dashed frame; `.empty.compact` is the tighter
 one of "You don't have access". `@openmoat/console`'s `EmptyState` draws it.
 
@@ -1197,7 +1209,7 @@ Used on: Live activity, Findings, a session's detail, Secrets.
 
 `.pill.fixed` gives every verdict the same 68px width in a timeline.
 
-### Variants: `.kpi-value.info` `.kpi-value.ok` `.code.compact` `.code-line` `.cp.primary` `.bar-chart.tall` `.bar-labels.tall` `.bar-ok.soft` `.bar-value` `.setup-step.optional`
+### Variants: `.kpi-value.info` `.kpi-value.ok` `.code.compact` `.code-line` `.cp.primary` `.bar-chart.tall` `.bar-labels.tall` `.bar-ok.soft` `.bar-value`
 
 - `.kpi-value.info` and `.ok` colour a number blue or green (Machines' "Silent",
   MCP servers' "Through the gateway").
@@ -1206,8 +1218,6 @@ Used on: Live activity, Findings, a session's detail, Secrets.
   green Copy of Machines and the set-up's connect step.
 - `.bar-chart.tall` with `.bar-labels.tall` is Analytics' 250px chart, each bar
   46px wide under its `.bar-value`; `.bar-ok.soft` is a lighter bar beside the largest.
-- `.setup-step.optional` is a dashed step that is not needed to finish
-  (a Personal workspace's overview).
 - A `button.radio` is a choice card that is a button with `role="radio"`.
 
 ### Menu: `.menu` `.menu-list` `.menu-end` `.menu-item` `.menu-item-active` `.menu-check` `.menu-sep` `.menu-sub-wrap` `.menu-value` `.menu-chev` `.menu-sub` `.start`
@@ -1282,8 +1292,9 @@ Used on: every confirmation, New rule, the conflict review. `Dialog` and
 </div>
 ```
 
-`--dialog-w` (540px) wide, `.dialog.wide` `--dialog-w-wide` (720px); `--dialog-pad`
-(24px) inside, `--radius-dialog` (12px), `--shadow-dialog`. Its title is 18/26 700, the
+`--dialog-w` (540px) wide; `.dialog.narrow` `--dialog-w-narrow` (440px), a short confirm;
+`.dialog.roomy` `--dialog-w-roomy` (600px), a list of choices; `.dialog.wide` `--dialog-w-wide` (720px); `--dialog-pad`
+(24px) inside, `--radius-dialog` (12px), `--shadow-dialog`. Its title is 18/28 600 (a narrow one's 16/24), the
 sub line 14/20 muted, the actions at the right: Cancel, then the one primary or danger
 button. It opens in `--dur-dialog` (300ms) and its backdrop fades in `--dur-fade`.
 
@@ -1306,13 +1317,15 @@ draw it.
 
 ```html
 <div class="toast-stack" aria-live="polite">
-  <div class="toast" role="status"><span class="toast-icon">✓</span>
+  <div class="toast" role="status">
     <span class="toast-text"><span class="toast-title">Changes saved</span><span class="toast-sub">Machines pick it up within a minute.</span></span></div>
 </div>
 ```
 
-At the window's bottom right, 360px wide, `--radius-menu`, `--shadow-popover`; it rises
-in over `--dur-fade` (200ms). `.warn`, `.bad` and `.info` colour its icon.
+Dark (`--ink`, its words in `--surface`) at the window's top right, 20px under the top
+bar, as wide as its words up to 400px, `--radius-md`, `--shadow-popover`; it drops in
+over `--dur-fade` (200ms). A success shows its words alone; `.warn`, `.bad` and `.info`
+show their icon before them.
 
 ### Command palette: `.palette-backdrop` `.palette` `.palette-input` `.palette-list` `.palette-group` `.palette-item` `.palette-item-active` `.palette-empty` `.palette-foot`
 
@@ -1462,8 +1475,8 @@ success, `.deny`, `.review` and `.defer` a verdict, and `.pre` keeps a line's sp
 Where a reference value could not be reproduced as a reusable, accessible part, the package
 uses the nearest token:
 
-- **Muted text** is `#5f6673`, not the reference `#6b7280`: `#6b7280` is 4.39:1 on
-  `--surface-2` (`#f3f4f6`), below 4.5:1, and the website's tab tracks sit on that grey.
+- **Muted text** is the boards' `#667085`, except on a selected list row
+  (`--nav-selected`), where it is 4.33:1: that row's meta takes `--quiet` (`#475467`).
 - **Faint text** is `#646a76`, not the reference `#9ca3af` (2.54:1 on white): the
   palette's placeholder, the note under the sign-in card, KPI foot lines, chart axis
   labels, a machine's kind, the "or" divider. It is 4.76:1 on a hovered list item

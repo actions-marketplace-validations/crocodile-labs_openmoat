@@ -1,10 +1,13 @@
 // The product standard's type scale, sizes, elevation and motion, pinned: @openmoat/ui's
 // tokens must keep these values, so a change to one of them is a deliberate one. The
-// scale: a page title 24/32 700, a record's name 20/26 700, a dialog title 18/26 700, a
-// card title 16/22 700, body 14/20, small 12/16, a table head 14px 600; a 32px button and
-// field, 44px table heads over 52px rows (64px with two lines); 12px cards and dialogs,
-// 8px menus and table frames, 6px controls; the shell's 232px sidebar with 32px rows and
-// its 56px top bar; menus open in 160ms and close in 100ms, dialogs open in 300ms.
+// scale, as the console boards draw it: a page title 24/32 600, a record's name 20/26 600,
+// a dialog title 18/28 600 (a short confirm's 16/24), a card title 14/20 600, body 14/20,
+// secondary text 13/18, a button's label 13px 500, small 12/16, a table head 12px 500; a
+// 32px button (36px for a page's main action and a dialog's) and field, 44px table heads
+// over 52px rows (64px with two lines); 12px cards and dialogs, 8px menus, table frames
+// and buttons, 6px fields; the shell's 232px sidebar with 32px rows and its 56px top bar;
+// menus open in 160ms and close in 100ms, dialogs open in 300ms. The console's primary
+// button is dark grey; the green one is the sign-in and set-up pages'.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
@@ -34,18 +37,24 @@ describe('the type scale', () => {
   it.each([
     ['--h1-app', '24px'],
     ['--lh-h1-app', '32px'],
-    ['--weight-h1-app', '700'],
+    ['--weight-h1-app', '600'],
     ['--track-h1-app', '-0.01em'],
     ['--h-record', '20px'],
     ['--lh-h-record', '26px'],
     ['--text-dialog-title', '18px'],
-    ['--lh-dialog-title', '26px'],
-    ['--h2-app', '16px'],
-    ['--lh-h2-app', '22px'],
-    ['--weight-title', '700'],
+    ['--lh-dialog-title', '28px'],
+    ['--text-dialog-title-sm', '16px'],
+    ['--lh-dialog-title-sm', '24px'],
+    ['--h2-app', '14px'],
+    ['--lh-h2-app', '20px'],
+    ['--weight-title', '600'],
     ['--weight-strong', '600'],
-    ['--text-th', '14px'],
-    ['--weight-th', '600'],
+    ['--weight-button', '500'],
+    ['--text-button', '13px'],
+    ['--text-secondary', '13px'],
+    ['--lh-secondary', '18px'],
+    ['--text-th', '12px'],
+    ['--weight-th', '500'],
     ['--text-body', '14px'],
     ['--lh-body', '20px'],
     ['--text-meta', '12px'],
@@ -61,15 +70,19 @@ describe('the type scale', () => {
     expect(token(name)).toBe(value);
   });
 
-  it('has no size outside the scale: every text-size token is 12, 14, 16, 18, 20 or 24px', () => {
+  it('has no size outside the scale: every text-size token is 12, 13, 14, 16, 18, 20 or 24px', () => {
     const shared = /:root\s*\{([^}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
     const sizes = [...shared.matchAll(/--(?:text-[\w-]+|h1-app|h-record|h2-app|h1-setup)\s*:\s*([^;]+);/g)].map((m) => m[1]?.trim());
     expect(sizes.length).toBeGreaterThan(10);
-    for (const s of sizes) expect(['12px', '14px', '16px', '18px', '20px', '24px']).toContain(s);
+    for (const s of sizes) expect(['12px', '13px', '14px', '16px', '18px', '20px', '24px']).toContain(s);
   });
 
   it.each([
     ['--btn-h', '32px'],
+    ['--btn-h-action', '36px'],
+    ['--radius-button', '8px'],
+    ['--dialog-w-narrow', '440px'],
+    ['--dialog-w-roomy', '600px'],
     ['--field-h', '32px'],
     ['--control-h-lg', '44px'],
     ['--head-row-h', '44px'],
@@ -88,9 +101,9 @@ describe('the type scale', () => {
     ['--dialog-w', '540px'],
     ['--dialog-w-wide', '720px'],
     ['--detail-label', '200px'],
-    ['--nav-w', '232px'],
+    ['--nav-w', '240px'],
     ['--rail-w', '64px'],
-    ['--nav-item-h', '32px'],
+    ['--nav-item-h', '36px'],
     ['--top-bar-h', '56px'],
     ['--radius', '12px'],
     ['--row-h-dense', '36px'],
@@ -120,14 +133,15 @@ describe('the type scale', () => {
   });
 });
 
+/** A token's value in the light theme block. */
+function light(name: string): string {
+  const block = /:root,\s*:root\[data-theme='light'\]\s*\{([^}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
+  const m = new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(block);
+  if (!m?.[1]) throw new Error(`no ${name} in the light theme`);
+  return m[1].trim();
+}
+
 describe('the elevation ladder', () => {
-  /** A token's value in the light theme block. */
-  function light(name: string): string {
-    const block = /:root,\s*:root\[data-theme='light'\]\s*\{([^}]*)\}/.exec(tokens.replace(/\/\*[\s\S]*?\*\//g, ''))?.[1] ?? '';
-    const m = new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(block);
-    if (!m?.[1]) throw new Error(`no ${name} in the light theme`);
-    return m[1].trim();
-  }
 
   it('menus and dialogs share the one soft shadow; the scrim is the ink at 20%', () => {
     const soft = '0 0 0 1px rgba(0, 9, 50, 0.12), 0 12px 60px rgba(0, 0, 0, 0.15), 0 12px 32px -16px rgba(0, 9, 50, 0.12)';
@@ -135,9 +149,9 @@ describe('the elevation ladder', () => {
     expect(light('--shadow-popover')).toBe(soft);
     expect(light('--shadow-menu')).toBe('var(--shadow-popover)');
     expect(light('--shadow-palette')).toBe('var(--shadow-dialog)');
-    expect(light('--scrim')).toBe('rgba(17, 24, 39, 0.2)');
-    expect(light('--line')).toBe('rgba(0, 9, 50, 0.12)');
-    expect(light('--control-ring')).toBe('rgba(0, 6, 46, 0.2)');
+    expect(light('--scrim')).toBe('rgba(29, 41, 57, 0.2)');
+    expect(light('--line')).toBe('#e4e7ec');
+    expect(light('--control-ring')).toBe('#d0d5dd');
     expect(light('--menu-line')).toBe('rgba(0, 0, 47, 0.15)');
     expect(light('--th-bg')).toBe('rgba(0, 0, 85, 0.024)');
     for (const menu of ['.shell-menu', '.menu-list', '.picker-list']) {
@@ -150,10 +164,35 @@ describe('the elevation ladder', () => {
     expect(rule('.card')).toMatch(/border-radius:\s*var\(--radius-card\)/);
     expect(rule('.card')).toMatch(/padding:\s*var\(--card-pad\)/);
     expect(rule('.card')).not.toMatch(/box-shadow/);
-    expect(rule('.btn2')).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--control-ring\)/);
+    expect(rule('.btn2')).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--button-line\)/);
+    expect(rule('.btn2')).toMatch(/color:\s*var\(--button-ink\)/);
+    expect(rule('.btn')).toMatch(/background:\s*var\(--action\)/);
+    expect(rule('.btn.lg')).toMatch(/background:\s*var\(--button\)/);
+    expect(light('--action')).toBe('#344054');
+    expect(light('--button-ink')).toBe('#344054');
+    expect(light('--button-line')).toBe('#d0d5dd');
     expect(rule('.btnd')).toMatch(/background:\s*var\(--danger-soft\)/);
     expect(rule('.palette')).toMatch(/box-shadow:\s*var\(--shadow-dialog\)/);
     expect(rule('.palette-backdrop')).toMatch(/background:\s*var\(--scrim\)/);
+  });
+});
+
+describe('the boards’ palette', () => {
+  it('text, lines and the ok pill are the boards’ greys and green', () => {
+    expect(light('--ink')).toBe('#1d2939');
+    expect(light('--ink-2')).toBe('#344054');
+    expect(light('--quiet')).toBe('#475467');
+    expect(light('--muted')).toBe('#667085');
+    expect(light('--line')).toBe('#e4e7ec');
+    expect(light('--line-soft')).toBe('#eaecf0');
+    expect(light('--line-2')).toBe('#d0d5dd');
+    expect([light('--allow'), light('--allow-bg'), light('--allow-line'), light('--allow-dot')]).toEqual(['#067647', '#ecfdf3', '#abefc6', '#17b26a']);
+  });
+
+  it('a pill’s word is 500, and an ok pill’s dot is its own green', () => {
+    expect(token('--weight-pill')).toBe('500');
+    expect(rule('.pill')).toMatch(/font:\s*var\(--weight-pill\)/);
+    expect(rule('.pill.ok .dot,\n.pill.allow .dot')).toMatch(/background:\s*var\(--allow-dot\)/);
   });
 });
 

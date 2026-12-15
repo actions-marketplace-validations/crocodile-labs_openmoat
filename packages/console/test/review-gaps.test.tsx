@@ -85,24 +85,12 @@ describe('the Approvals list head', () => {
 
 describe('the Inbox week strip', () => {
   it('shows a whole label on one line, the dates beside it on one line', async () => {
-    renderConsole({ route: '/' });
+    renderConsole({ route: '/inbox' });
     // Complete words, no trailing ellipsis that reads as cut off; the numbers say the rest.
     const label = await screen.findByRole('heading', { name: 'This week' });
     expect(label.textContent).not.toContain('…');
     expect(label.classList.contains('nowrap')).toBe(true);
     expect(label.nextElementSibling?.classList.contains('nowrap')).toBe(true);
-  });
-});
-
-describe('the sidebar’s plan tags (248px)', () => {
-  it('beside a tag the label keeps its width and the tag gives way, cut with an ellipsis', () => {
-    const ui = css('../ui/src/components.css');
-    const label = rule(ui, '.nav-label:has(+ .nav-tag)');
-    expect(label).toContain('flex-shrink: 0');
-    expect(label).toContain('max-width: 75%');
-    const tag = rule(ui, '.nav-tag');
-    expect(tag).toContain('min-width: 0');
-    expect(tag).toContain('text-overflow: ellipsis');
   });
 });
 
@@ -125,13 +113,6 @@ describe('commands are never split inside a word or a flag', () => {
     expect(cmd?.classList.contains('cmd-text')).toBe(true);
     expect(rule(css('src/console.css'), 'code.cmd-text,\n.tbl code.cmd-text')).toContain('white-space: nowrap');
     expect(css('../ui/src/base.css')).toMatch(/:not\(pre\) > code,\s*kbd \{\s*white-space: nowrap;/);
-  });
-
-  it('the set-up card keeps "doctor --accept" whole', async () => {
-    renderConsole({ route: '/', data: sample({ scenario: 'empty' }) });
-    const step = await screen.findByText('doctor --accept');
-    expect(step.classList.contains('nowrap')).toBe(true);
-    expect(step.parentElement?.textContent).toBe('openmoat cloud enrol, then doctor --accept');
   });
 });
 
