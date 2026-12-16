@@ -76,7 +76,7 @@ is pushed to `main` directly.
 | `facts` | `ubuntu-latest` | always, documentation-only pull requests included; Python only: `scripts/ci/check-versions.py`, `scripts/changelog-check.py`, `scripts/ci/check-facts.py`, and the tests of `check-facts.py` and `dco-check.py` (ADR-160) |
 | `dco` | `ubuntu-latest` | on a pull request: `scripts/ci/dco-check.py`, every commit has a `Signed-off-by:` matching its author ("Developer Certificate of Origin" below); no secrets |
 | `lint` | `ubuntu-latest` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`; planned, once each has run clean on this repository: `cargo deny check` (`deny.toml`) and `zizmor --min-severity medium .github/workflows` |
-| `test` | `ubuntu-latest`, `macos-15-intel` (Apple silicon `macos-15` while GitHub has runners for it), `windows-latest` | `cargo test --workspace --all-features --locked`; Linux installs bubblewrap first |
+| `test` | `ubuntu-latest`, `macos-15`, `windows-latest` | `cargo test --workspace --all-features --locked`; Linux installs bubblewrap first |
 | `js` | `ubuntu-latest` | `pnpm install --frozen-lockfile` and `pnpm -w check`, when a pull request changes `packages/**`, `apps/**`, `spec/facts/**`, the root `package.json`, `pnpm-*` or `turbo.json`; always on a push and a run by hand |
 | `required` | `ubuntu-latest` | fails when any job above failed or was cancelled; a skipped job is fine |
 
@@ -391,8 +391,7 @@ proxy's own plaintext exchange, `openmoat_proxy::fuzzing`: the head and its `Hos
 the CONNECT host, the leak check, the request and `allow` rules, chunked bodies, one
 request per tunnel, and the answer's search for brokered values; TLS itself is rustls's
 and not fuzzed there) and
-`openclaw_json5` (any `openclaw.json`: the CLI's JSON5 reader, compiled from
-`crates/openmoat-cli/src/json5.rs`), `repo_policy_merge` (any repository
+`openclaw_json5` (any `openclaw.json`: the JSON5 reader, `openmoat_hosts::json5`), `repo_policy_merge` (any repository
 `.moat/policy.yaml` merged into the default policy: untrusted it never weakens a verdict
 of a fixed probe set, trusted it never allows what a deny rule denies),
 `mcp_relay_framing` (any lines the agent host and an MCP server send `openmoat mcp proxy`,
@@ -454,11 +453,12 @@ touch the manifests or the workflow run `dist plan` only. Running the workflow b
    and `git push origin vX.Y.Z`.
 4. Check the GitHub release and the tap commit, then approve the `release` environment in
    the workflow run; `publish-crates` publishes openmoat-core, then openmoat-protocol,
-   then openmoat-hosts, openmoat-audit and openmoat-proxy, then openmoat. `cargo publish
+   then openmoat-hosts, openmoat-check, openmoat-audit and openmoat-proxy, then openmoat. `cargo publish
    --workspace` includes openmoat-sdk and openmoat-protocol. Each one's first publish is
    manual, as the others' was (below), because trusted publishing can only be set up for
    a crate that already exists on crates.io: the first release after openmoat-protocol
-   joined the workspace needs it published by hand before `publish-crates` can succeed.
+   (or openmoat-check) joined the workspace needs it published by hand before
+   `publish-crates` can succeed.
 5. The JavaScript SDK is published by a maintainer, by hand, from the tagged commit:
    `scripts/ci/sdk-js.sh` (it builds `sdk/js/dist/openmoat.wasm` and runs every test),
    compare the printed SHA-256 with the CI job's, then `npm publish --access public` in
