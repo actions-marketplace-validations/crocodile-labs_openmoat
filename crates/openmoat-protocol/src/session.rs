@@ -143,4 +143,8 @@ pub struct SessionUsage {
     /// Reasoning tokens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<u64>,
+    /// v1.2: of `input`, the tokens written to a cache (Claude Code's cache
+    /// creation); `input` counts them too, as it does at 1.1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write: Option<u64>,
 }

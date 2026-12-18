@@ -21,8 +21,12 @@ cannot keep up is told exactly what it missed. The design is
   `openmoat audit deliver flush --background` in the background, if no run is going and
   a sink is due. That run sends the events after each sink's place, in batches.
 - A sink that is down is tried again later, waiting longer each time (5 s doubling to
-  15 min). A sink that answers with an error trying again cannot fix (`401`, `404`, …)
-  is paused until you run `openmoat audit deliver flush`.
+  15 min). A sink that answers with an error trying again soon cannot fix (`401`,
+  `404`, …) is paused for an hour, then tried once more by itself; while it still
+  refuses, it is tried once an hour. Its place in the log stays where it was, so nothing
+  is lost. `openmoat audit deliver flush` tries it at once, but you never need to run it.
+- `openmoat cloud enrol --pair` starts a run as soon as it has accepted the Cloud sink,
+  so the first batch goes out without waiting for an agent's call.
 - A sink more than `max_backlog` events behind skips the oldest. The skip is recorded in
   the audit log as its own event (rule `audit-delivery-overflow`) and sent to the sink
   with its next request. The skipped events stay in the local log.
@@ -170,14 +174,23 @@ $ openmoat cloud enrol acme-labs --pair 7KQM-4TXD
 ⠋ Waiting for approval on your onboarding page… 9:41
   ctrl+c cancel
 
+  Analytics
+    sessions, tokens per model, check time, answers to held calls; never text
+
+Share analytics? [y/N]
+
 ✓ maya-mbp is connected to Acme Labs
   Sending decision metadata now. Never your code, prompts or file contents.
   Stop any time with openmoat cloud leave.
 ```
 
-No browser opens and nothing is asked: the page shows this computer's name and what
-Cloud receives, and you approve there. The machine then keeps the same files as below
-and starts sending at once, metadata only. There is no `openmoat doctor --accept` for
+No browser opens: the page shows this computer's name and what Cloud receives, and you
+approve there. The one question is whether to share analytics too (ADR-169); Enter is no,
+and only `y` or `yes` turns on the four groups `sessions`, `usage`, `check_time` and
+`answers` (see [The Cloud sink](#the-cloud-sink)). The machine then keeps the same files as
+below and starts sending at once, metadata only unless you said yes: the command starts the
+first delivery run itself, without waiting for an agent's call. There is no
+`openmoat doctor --accept` for
 this change: the command accepts the Cloud sink it wrote, and nothing else. If
 `delivery.yaml` held other changes you had not accepted, it accepts nothing and says so;
 if other files changed (the policy, a hook file), they stay for `openmoat doctor
@@ -203,7 +216,8 @@ openmoat cloud enrol acme-labs
    sent you would show their machine, not yours. Use the browser where you are signed in
    to OpenMoat; if a different browser opened, copy the address there.
 2. After you confirm, the terminal shows what Cloud receives and asks `Continue? [Y/n]`.
-   `n` keeps nothing and revokes the token Cloud just issued.
+   `n` keeps nothing and revokes the token Cloud just issued. Then it asks `Share
+   analytics? [y/N]`: Enter is no; `y` or `yes` lists the four analytics groups in the sink.
 3. The machine token goes to `~/.moat/delivery/cloud.token` and the organisation key to
    `~/.moat/delivery/cloud-org.key`, both readable by you only; agents can read neither.
    A Cloud sink is added to `delivery.yaml`.
@@ -278,7 +292,7 @@ sinks:
     cloud: https://api.openmoat.dev
     org: acme-labs
     full_text: false          # true: each event's masked text too (ADR-152)
-    share: []                 # the v1.1 groups this machine also sends
+    share: []                 # the groups this machine also sends
     share_names: false        # display names of repositories and MCP servers
     repository_salt: …        # optional: 64 hex digits your console gives, for repository hashes
 ```
@@ -286,8 +300,10 @@ sinks:
 `share:` lists groups by name: `sessions` (session start and end), `taint` (which calls
 made a session stricter, as rule id and kind), `usage` (model name and token counts),
 `identities` (keyed hashes of each call's repository and MCP server), `team` (team bundle
-results), `local_state` (counts of local grants and brokered secrets) and `check_diff`
-(sent from CI only). `share_names: true` needs `identities`. An unknown or repeated
+results), `local_state` (counts of local grants and brokered secrets), `check_diff`
+(sent from CI only), and, from protocol 1.2, `check_time` (how long OpenMoat took to decide
+each call) and `answers` (how held calls were answered on this machine). `share_names: true`
+needs `identities`. An unknown or repeated
 group is refused, and the file then sends nothing. Each change is accepted with
 `openmoat doctor --accept`, which names each group turned on or off (and `share_names`
 and `full_text`) before it re-pins:
@@ -314,7 +330,15 @@ Cloud cannot turn a group on. Each group's part is worked out only when the grou
 - `usage`: each Claude Code session's token totals per model, read from its transcript.
   The sink takes only each answer's model and numbers and keeps how far it read in
   `~/.moat/delivery/usage.json`. Totals are running totals, so a resent batch counts
-  nothing twice. No other agent's tokens are sent.
+  nothing twice. No other agent's tokens are sent. At protocol 1.2 each total also
+  says how many of its input tokens were written to the prompt cache (`cache_write`,
+  ADR-169); `input` counts them too, as it does at 1.1.
+- `check_time` (protocol 1.2, ADR-169): each call's decision time in microseconds,
+  measured by the guard on a monotonic clock; none for rows no guard decided;
+- `answers` (protocol 1.2, ADR-169): each answer `openmoat approvals listen` recorded
+  beside its row: a keyed hash of the request, the channel (`terminal`, `telegram`,
+  `slack`, `console` or `other`), approved, denied or expired, when it was held and
+  answered, and the rule ids; never who answered.
 
 Not sent yet: `injected_input` taint steps, MCP server hashes, display names
 (`share_names`), shadow rule matches and a model for Codex or Cursor.
@@ -322,7 +346,7 @@ Not sent yet: `injected_input` taint steps, MCP server hashes, display names
 Each batch is a `DecisionBatch` sent to `<cloud>/v1/decisions` with `Authorization:
 Bearer <machine token>`, through the same client, retries and gap handling as every
 sink. An event OpenMoat itself recorded (no agent's call) is not sent. A Cloud that reads
-protocol 1.0 is sent none of 1.1's fields.
+protocol 1.0 is sent none of 1.1's or 1.2's fields, and one at 1.1 none of 1.2's.
 
 ### See it, leave it
 
@@ -350,7 +374,10 @@ A machine token is not a browser session.
 The machine token is not a browser session: signing out of the console, or out of every
 browser, leaves the machine enrolled and sending. When Cloud refuses the token (`HTTP
 401`: someone revoked the machine in the console, or the token expired), the sink pauses
-and `cloud status` says so instead of "✓":
+and `cloud status` says so instead of "✓". The machine asks again once an hour with the
+same events, and a refused token gets the same `401` each time; nothing is accepted
+until it leaves and enrols again. Any other refusal shows as `Paused          HTTP 404
+· tries again at <time>`.
 
 ```console
 $ openmoat cloud status
@@ -383,15 +410,15 @@ $ openmoat audit deliver status
 ```
 
 `test` sends one record marked `audit-delivery-test` (host `audit-delivery`), not an
-agent's call, and moves no sink's place. `flush` delivers now, and resumes a paused
-sink. All three take `--format json`; a failed test, a stopped flush and a configuration
+agent's call, and moves no sink's place. `flush` delivers now, and tries a paused sink
+at once instead of at its next hourly try. All three take `--format json`; a failed test, a stopped flush and a configuration
 that is not honoured exit 64.
 
 ## Collectors
 
 What the tests show: OpenMoat's own tests run a local HTTP server as an OTLP endpoint
 and a local HTTPS server (with its own CA in `ca_file`) as a webhook, and check the
-body, the signature, a retry after a `503`, a pause after a `401`, and the gap after a
+body, the signature, a retry after a `503`, a pause after a `401` and the try once its hour is over, and the gap after a
 full backlog. No vendor's service and no OpenTelemetry Collector build is run by those
 tests. The examples below follow the vendors' documented OTLP intake; run `openmoat
 audit deliver test` against yours before you rely on it.
@@ -443,16 +470,18 @@ check the signature as above.
 | network error, TLS error, `408`, `429`, `5xx` (not `501`, `505`) | waits 5 s, doubling to 15 min, or the `Retry-After` it got (up to 1 h), then sends the same events again | `✗`, the last failure and the next try |
 | `413` (request too large) | sends half as many events per request; one event alone that still gets `413` is skipped, recorded as `audit-delivery-too-large`, and sent as a gap with the next request (the sink is never paused for it) | `N skipped (backlog full or too large)` |
 | an OTLP collector answers `2xx` with `partial_success` rejecting records | moves on, as the OTLP specification says such records must not be sent again; records the loss as `audit-delivery-partial` with the count and the collector's message (masked, at most 300 characters), and sends a gap spanning that request with the next one. A request of only OpenMoat's own delivery rows that is rejected again is counted but not recorded again | `N skipped (backlog full or too large)` and the collector's message as the last failure |
-| any other answer (`3xx`, `400`, `401`, `403`, `404`, …), a refused address | pauses the sink; nothing more is sent to it | `paused (HTTP 401)` |
+| any other answer (`3xx`, `400`, `401`, `403`, `404`, …), a refused address | pauses the sink for an hour (up to 12 min more, so machines refused together come back apart), then sends the same events once; a refusal pauses it for another hour. Nothing else is sent to it in between, and its place in the log does not move ([ADR-168](adr/ADR-168-paused-sinks-retry-hourly.md)) | `paused: HTTP 401 · tries again at 2026-11-10 15:02:11 UTC` |
 | the sink falls more than `max_backlog` events behind | skips the oldest to nine tenths of the bound, records `audit-delivery-overflow`, and sends the gap with the next request | `N skipped (backlog full or too large)` |
 | `delivery.yaml` changed, or no person accepted it | every agent call is denied (`kernel-integrity`) and nothing is sent | `✗ nothing is sent: …` |
 
-After fixing a paused sink, run `openmoat audit deliver flush`.
+A paused sink you fixed is tried again within the hour by itself; run `openmoat audit
+deliver flush` only if you want it tried now.
 
 ## Limits
 
-- Delivery runs when an agent's hook runs or when you run `flush`. A machine where no
-  agent runs sends nothing new; the egress proxy's own rows go with the next call.
+- Delivery runs when an agent's hook runs, when `openmoat cloud enrol --pair` accepts
+  the Cloud sink, or when you run `flush`; a paused sink's hourly try also waits for one of
+  these. A machine where no agent runs sends nothing new; the egress proxy's own rows go with the next call.
 - A host that ended every process its hook started, even in another process group, would
   stop a run early; the next call starts another. No host is known to; this is not
   tested with real agents.
