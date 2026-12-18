@@ -3,8 +3,9 @@
 //! every ending, what is kept and where, what the sink sends once a person
 //! accepted it, and leaving. Like the delivery tests, these need a sandbox
 //! that lets them bind a port. `cloud/pair.rs` has the onboarding page's way
-//! (`--pair`, ADR-163).
+//! (`--pair`, ADR-163); `cloud/analytics.rs` the analytics groups (ADR-169).
 
+mod analytics;
 mod pair;
 
 use std::collections::VecDeque;
@@ -19,6 +20,7 @@ use serde_json::{Value, json};
 use crate::common::{OK, Sandbox, bash_payload, output, stdout, text};
 use crate::hosts::dir_of;
 use openmoat_hosts::Host;
+use openmoat_protocol::CURRENT;
 
 /// A made-up machine token, built at run time.
 fn machine_token() -> String {
@@ -82,9 +84,11 @@ impl FakeCloud {
                     authorization,
                     body,
                 });
+                // Cloud reads this build's protocol, so the sink sends every group.
+                let v = CURRENT.to_string();
                 let answer = match path.as_str() {
                     "/v1/enrol/start" => json!({
-                        "v": "1.1", "device_code": "d".repeat(24), "user_code": "KQ7M-4TXD",
+                        "v": v, "device_code": "d".repeat(24), "user_code": "KQ7M-4TXD",
                         "verification_uri": "https://app.openmoat.example/device",
                         "expires_in": 30, "interval": 1
                     }),
@@ -94,7 +98,7 @@ impl FakeCloud {
                             .unwrap()
                             .pop_front()
                             .unwrap_or(json!("expired"));
-                        json!({ "v": "1.1", "status": status })
+                        json!({ "v": v, "status": status })
                     }
                     _ => json!({}),
                 };
@@ -219,7 +223,8 @@ fn check_screens(out: &std::process::Output) {
         "What Cloud receives",
         "Metadata only (default)",
         "Full text: off",
-        "Protocol v1.1 extras: off",
+        "Other protocol extras: off",
+        "Share analytics? [y/N] ",
         "✓ Signed in as maya@acme.example · organisation Acme Labs",
         "(held by OpenMoat Cloud, encrypted, never used)",
         "is enrolled in Acme Labs",
@@ -383,7 +388,7 @@ fn enrol_accept_send_and_leave() {
     // The start names the organisation, at this build's protocol version.
     let start = &cloud.got("/v1/enrol/start")[0].body;
     assert_eq!(start["org"], "acme-labs");
-    assert_eq!(start["v"], "1.1");
+    assert_eq!(start["v"], "1.2");
     check_kept(&sb);
     accept(&sb);
     send(&sb, &cloud);
